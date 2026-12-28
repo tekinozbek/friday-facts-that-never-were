@@ -1,0 +1,9 @@
+{
+  "name": "friday-facts-player-test",
+  "version": "0.0.1",
+  "title": "Friday Facts That Never Were player test harness",
+  "author": "Tekin Ozbek",
+  "description": "Gives a player planners and checks their inventory slots. Not for play.",
+  "factorio_version": "2.1",
+  "dependencies": ["base >= 2.1", "friday-facts-that-never-were"]
+}

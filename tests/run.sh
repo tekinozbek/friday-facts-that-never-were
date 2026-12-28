@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# In-game test: runs a separate headless copy of Factorio with its own config and write-data
+# folder (so it doesn't touch your saves or a running game), loads this pack and the
+# friday-facts-test harness, and prints the harness's results. At the same time, it checks what needs
+# a player with the friday-facts-player-test harness, on one of the game's own menu saves.
+#   bash tests/run.sh [path/to/factorio.exe]      (SPACE_AGE=1 to also load Space Age,
+#   CRAFT=false or DEAD=false to test with Craft Anywhere or Dead Tree Filter off)
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+repo="$(dirname "$here")"
+exe="${1:-/c/Program Files (x86)/Steam/steamapps/common/Factorio/bin/x64/factorio.exe}"
+# One folder per combination of options, so different ones can run at the same time.
+work="${TMPDIR:-/tmp}/friday-facts-test-${SPACE_AGE:-0}-${CRAFT:-true}-${DEAD:-true}"
+rm -rf "$work" && mkdir -p "$work/mods" "$work/data"
+win() { cygpath -m "$1" 2>/dev/null || echo "$1"; }
+cat > "$work/config.ini" <<INI
+[path]
+read-data=__PATH__executable__/../../data
+write-data=$(win "$work/data")
+INI
+cp -r "$repo" "$work/mods/friday-facts-that-never-were" && rm -rf "$work/mods/friday-facts-that-never-were/.git" "$work/mods/friday-facts-that-never-were/tests"
+# Only a mod itself can change its map settings, and no script can click in the crafting menu or press a
+# key, so the test copy gets a way for the harness to ask for these.
+cat >> "$work/mods/friday-facts-that-never-were/control.lua" <<'LUA'
+local craft_first = require("craft-first")
+remote.add_interface("friday-facts-test-hook", {
+  craft_first = function(player, recipe, count) craft_first(player, recipe, count) end,
+  take_modules = function(player)
+    script.get_event_handler("friday-facts-take-modules")({ player_index = player.index })
+  end,
+  set = function(name, value) settings.global[name] = { value = value } end,
+})
+LUA
+cp -r "$here/friday-facts-test" "$work/mods/friday-facts-test"
+cat > "$work/mods/friday-facts-test/settings-updates.lua" <<LUA
+-- Checks the startup settings' defaults, then sets what this run tests.
+for name, want in pairs({
+  ["friday-facts-dead-tree-filter"] = { false, ${DEAD:-true} },
+  ["friday-facts-craft-anywhere"] = { false, ${CRAFT:-true} },
+}) do
+  local setting = data.raw["bool-setting"][name]
+  assert(setting.default_value == want[1], name .. " has the wrong default")
+  setting.default_value = want[2]
+end
+LUA
+sa=false; [ "${SPACE_AGE:-0}" = 1 ] && sa=true
+cat > "$work/mods/mod-list.json" <<JSON
+{"mods":[{"name":"base","enabled":true},{"name":"quality","enabled":true},
+{"name":"recycler","enabled":true},
+{"name":"elevated-rails","enabled":$sa},{"name":"space-age","enabled":$sa},{"name":"friday-facts-that-never-were","enabled":true},{"name":"friday-facts-test","enabled":true}]}
+JSON
+cfg="$(win "$work/config.ini")"; mods="$(win "$work/mods")"; save="$(win "$work/test.zip")"
+
+# The player test has its own folder, so both can run at once. It needs only the base game.
+pwork="$work/player"
+mkdir -p "$pwork/mods" "$pwork/data"
+sed "s|^write-data=.*|write-data=$(win "$pwork/data")|" "$work/config.ini" > "$pwork/config.ini"
+cp -r "$work/mods/friday-facts-that-never-were" "$here/friday-facts-player-test" "$pwork/mods/"
+echo '{"mods":[{"name":"base","enabled":true},{"name":"quality","enabled":true},{"name":"recycler","enabled":true},{"name":"friday-facts-that-never-were","enabled":true},{"name":"friday-facts-player-test","enabled":true}]}' > "$pwork/mods/mod-list.json"
+menu_save="$(dirname "$exe")/../../data/base/menu-simulations/menu-simulation-lab.zip"
+"$exe" --config "$(win "$pwork/config.ini")" --mod-directory "$(win "$pwork/mods")" --benchmark "$(win "$menu_save")" \
+  --benchmark-ticks 200 --disable-audio > "$pwork/bench.log" 2>&1 &
+player_test=$!
+
+"$exe" --config "$cfg" --mod-directory "$mods" --create "$save" > "$work/create.log" 2>&1 \
+  || { tail -20 "$work/create.log"; exit 1; }
+"$exe" --config "$cfg" --mod-directory "$mods" --benchmark "$save" --benchmark-ticks 4200 \
+  --disable-audio > "$work/bench.log" 2>&1 || true
+wait "$player_test" || true
+
+failed=0
+for run in "$work friday-facts-test" "$pwork friday-facts-player-test"; do
+  folder="${run% *}" name="${run##* }"
+  out="$folder/data/script-output/$name.txt"
+  echo "== $name"
+  if [ -f "$out" ]; then cat "$out"; else echo "no results; see $folder/bench.log"; tail -40 "$folder/bench.log"; fi
+  grep -qs "RESULT PASS" "$out" || failed=1
+done
+exit $failed

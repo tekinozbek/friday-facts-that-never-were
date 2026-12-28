@@ -1,0 +1,9 @@
+{
+  "name": "friday-facts-test",
+  "version": "0.0.1",
+  "title": "Friday Facts That Never Were test harness",
+  "author": "Tekin Ozbek",
+  "description": "Has robots and a character mine inserters and checks what comes back. Not for play.",
+  "factorio_version": "2.1",
+  "dependencies": ["base >= 2.1", "friday-facts-that-never-were"]
+}

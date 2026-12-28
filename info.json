@@ -1,0 +1,12 @@
+{
+  "name": "friday-facts-that-never-were",
+  "version": "1.0.0",
+  "title": "Friday Facts That Never Were",
+  "author": "Tekin Ozbek",
+  "description": "Eight small tweaks that should've been in the vanilla game: tidier inserters, front-of-queue crafting, a dead tree filter, and more. Most are off by default, so turn on what you want in the mod settings.",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1",
+    "! Mined-Inserters-Dont-Leave-Items"
+  ]
+}

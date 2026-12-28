@@ -1,0 +1,27 @@
+---------------------------------------------------------------------------------------------------
+Version: 1.0.0
+Date: 2026-12-28
+  Major Features:
+    - Tidy Inserters: when you mine an inserter, you also get the item it dropped on the ground. It
+      works for robots and space platforms too. On a space platform, you also keep the item in the
+      inserter's hand. Inspired by Mined Inserters Don't Leave Items by thesixthroc.
+    - Craft Anywhere (off by default): all recipes work on every planet and space platform. The rules
+      for where you can build stay the same. The idea comes from "Surface Restrictions? Never heard
+      of them." by wretlaw120.
+    - Dead Tree Filter (off by default): adds "Dead tree" to the filters of the deconstruction
+      planner. "Tree" then means only living trees.
+    - Remove Empty Drills (off by default): marks mining drills for deconstruction when they have no
+      ore left.
+    - Free Planner Slots (off by default): you get one more inventory slot for each blueprint,
+      blueprint book, deconstruction planner, and upgrade planner that you carry. In multiplayer, your
+      whole team shares the extra slots.
+    - Keep Ingredients (off by default): when a circuit signal changes the recipe of a machine,
+      ingredients that the new recipe needs too stay in the machine.
+    - Craft First: Control + click a recipe in the crafting menu to craft it before the rest of the
+      crafting queue. On a Mac, use Command.
+    - Take Modules: Alt + middle click a building to take all its modules.
+    - You can turn most features on or off in the mod settings. Craft First and Take Modules are
+      always on, and you can change or remove their keys in the controls settings.
+  Info:
+    - You can't use this mod together with Mined Inserters Don't Leave Items, because both do the
+      same job.
