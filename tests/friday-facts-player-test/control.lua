@@ -1,5 +1,5 @@
 -- Checks mining an inserter by hand (Tidy Inserters), Craft First, Take Modules and Free Planner Slots. A new headless
--- map has no player, so this runs on one of the game's own menu saves, which has one. Each step starts
+-- map has no player, so this runs on tests/player.zip, an empty map that has one. Each step starts
 -- STEP_TICKS after the last, since the game raises inventory events at the end of a tick. Results go to
 -- script-output/friday-facts-player-test.txt and the log; the last line is "RESULT PASS" or
 -- "RESULT FAIL".
@@ -281,8 +281,20 @@ local function modules()
   eq(main().is_empty(), true, "things without modules: nothing happens")
 end
 
+-- Dry ground to build on.
+local function make_ground()
+  s.request_to_generate_chunks({ 0, 0 }, 2)
+  s.force_generate_chunk_requests()
+  local tiles = {}
+  for x = -40, 39 do
+    for y = -40, 39 do tiles[#tiles + 1] = { name = "grass-1", position = { x, y } } end
+  end
+  s.set_tiles(tiles)
+end
+
 local steps = {
   function()
+    make_ground()
     p.set_controller({ type = defines.controllers.character, character = new_character() })
     main().clear()
     base = #main()

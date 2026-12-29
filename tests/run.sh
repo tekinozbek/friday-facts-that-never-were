@@ -2,13 +2,15 @@
 # In-game test: runs a separate headless copy of Factorio with its own config and write-data
 # folder (so it doesn't touch your saves or a running game), loads this pack and the
 # friday-facts-test harness, and prints the harness's results. At the same time, it checks what needs
-# a player with the friday-facts-player-test harness, on one of the game's own menu saves.
+# a player with the friday-facts-player-test harness, on player.zip, an empty map that has one.
 #   bash tests/run.sh [path/to/factorio.exe]      (SPACE_AGE=1 to also load Space Age,
 #   CRAFT=false or DEAD=false to test with Craft Anywhere or Dead Tree Filter off)
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(dirname "$here")"
 exe="${1:-/c/Program Files (x86)/Steam/steamapps/common/Factorio/bin/x64/factorio.exe}"
+# Headless Factorio has no sound, and doesn't know this option.
+audio=--disable-audio; [[ "$exe" == *.exe ]] || audio=
 # One folder per combination of options, so different ones can run at the same time.
 work="${TMPDIR:-/tmp}/friday-facts-test-${SPACE_AGE:-0}-${CRAFT:-true}-${DEAD:-true}"
 rm -rf "$work" && mkdir -p "$work/mods" "$work/data"
@@ -57,15 +59,14 @@ mkdir -p "$pwork/mods" "$pwork/data"
 sed "s|^write-data=.*|write-data=$(win "$pwork/data")|" "$work/config.ini" > "$pwork/config.ini"
 cp -r "$work/mods/friday-facts-that-never-were" "$here/friday-facts-player-test" "$pwork/mods/"
 echo '{"mods":[{"name":"base","enabled":true},{"name":"quality","enabled":true},{"name":"recycler","enabled":true},{"name":"friday-facts-that-never-were","enabled":true},{"name":"friday-facts-player-test","enabled":true}]}' > "$pwork/mods/mod-list.json"
-menu_save="$(dirname "$exe")/../../data/base/menu-simulations/menu-simulation-lab.zip"
-"$exe" --config "$(win "$pwork/config.ini")" --mod-directory "$(win "$pwork/mods")" --benchmark "$(win "$menu_save")" \
-  --benchmark-ticks 200 --disable-audio > "$pwork/bench.log" 2>&1 &
+"$exe" --config "$(win "$pwork/config.ini")" --mod-directory "$(win "$pwork/mods")" --benchmark "$(win "$here/player.zip")" \
+  --benchmark-ticks 200 $audio > "$pwork/bench.log" 2>&1 &
 player_test=$!
 
 "$exe" --config "$cfg" --mod-directory "$mods" --create "$save" > "$work/create.log" 2>&1 \
   || { tail -20 "$work/create.log"; exit 1; }
 "$exe" --config "$cfg" --mod-directory "$mods" --benchmark "$save" --benchmark-ticks 4200 \
-  --disable-audio > "$work/bench.log" 2>&1 || true
+  $audio > "$work/bench.log" 2>&1 || true
 wait "$player_test" || true
 
 failed=0
