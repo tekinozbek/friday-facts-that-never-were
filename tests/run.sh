@@ -31,6 +31,16 @@ remote.add_interface("friday-facts-test-hook", {
     script.get_event_handler("friday-facts-take-modules")({ player_index = player.index })
   end,
   set = function(name, value) settings.global[name] = { value = value } end,
+  -- The energy that MU Locomotives keeps for a locomotive until there is room for it.
+  mu_spare = function(id, unit)
+    local entry = storage.mu_trains and storage.mu_trains[id]
+    return entry and entry.spare[unit] or 0
+  end,
+  mu_most_at_once = function()
+    local most = 0
+    for _, ids in pairs(storage.mu_queue) do most = math.max(most, #ids) end
+    return most
+  end,
 })
 LUA
 cp -r "$here/friday-facts-test" "$work/mods/friday-facts-test"
@@ -60,7 +70,7 @@ sed "s|^write-data=.*|write-data=$(win "$pwork/data")|" "$work/config.ini" > "$p
 cp -r "$work/mods/friday-facts-that-never-were" "$here/friday-facts-player-test" "$pwork/mods/"
 echo '{"mods":[{"name":"base","enabled":true},{"name":"quality","enabled":true},{"name":"recycler","enabled":true},{"name":"friday-facts-that-never-were","enabled":true},{"name":"friday-facts-player-test","enabled":true}]}' > "$pwork/mods/mod-list.json"
 "$exe" --config "$(win "$pwork/config.ini")" --mod-directory "$(win "$pwork/mods")" --benchmark "$(win "$here/player.zip")" \
-  --benchmark-ticks 200 $audio > "$pwork/bench.log" 2>&1 &
+  --benchmark-ticks 500 $audio > "$pwork/bench.log" 2>&1 &
 player_test=$!
 
 "$exe" --config "$cfg" --mod-directory "$mods" --create "$save" > "$work/create.log" 2>&1 \

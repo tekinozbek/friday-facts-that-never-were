@@ -1,10 +1,11 @@
--- Checks the planner's "Dead tree" filter, the empty-drill marking and Keep Ingredients (in
--- keep-ingredients.lua), builds powered inserters on Nauvis, lets them run until each has dropped or
+-- Checks the planner's "Dead tree" filter, the empty-drill marking, Keep Ingredients (in
+-- keep-ingredients.lua) and MU Locomotives (in mu-locomotives.lua), builds powered inserters on Nauvis, lets them run until each has dropped or
 -- inserted an item, then has construction robots deconstruct them and checks what came back. With Space Age, it does the same on space platforms.
 -- Results go to script-output/friday-facts-test.txt and the log; the last line is "RESULT PASS" or
 -- "RESULT FAIL".
 
 local keep_ingredients = require("keep-ingredients")
+local mu_locomotives = require("mu-locomotives")
 
 local OUT = "friday-facts-test.txt"
 local RUN_TICKS, DECON_TICKS, OFF_TICKS = 300, 1800, 1800
@@ -608,11 +609,14 @@ end
 
 script.on_event(defines.events.on_tick, function(e)
   keep_ingredients.on_tick(e.tick - 2)
+  mu_locomotives.on_tick(e.tick - 2)
   if e.tick == 1 then
     local good, err = pcall(setup)
     if not good then check(false, "setup: " .. tostring(err)); say("RESULT FAIL") end
     good, err = pcall(keep_ingredients.setup, check)
     if not good then check(false, "keep ingredients setup: " .. tostring(err)) end
+    good, err = pcall(mu_locomotives.setup, check)
+    if not good then check(false, "MU setup: " .. tostring(err)) end
     good, err = pcall(planner_case)
     if not good then check(false, "planner: " .. tostring(err)) end
     good, err = pcall(drills_setup)

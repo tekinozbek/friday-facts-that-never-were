@@ -1,6 +1,6 @@
 # Friday Facts That Never Were
 
-Eight small tweaks that should've been in the vanilla game. **Most are off by default**, so turn on what
+Nine small tweaks that should've been in the vanilla game. **Most are off by default**, so turn on what
 you want under Settings > Mod settings. Craft First and Take Modules are always on, and you can change
 their keys under Settings > Controls. You don't need any other mods.
 
@@ -12,6 +12,7 @@ their keys under Settings > Controls. You don't need any other mods.
 | [Remove Empty Drills](#remove-empty-drills) | Robots remove mining drills that have no ore left. | **Off** | Map |
 | [Free Planner Slots](#free-planner-slots) | Blueprints and planners don't use up your inventory space. | **Off** | Map |
 | [Keep Ingredients](#keep-ingredients) | When a circuit signal changes a recipe, ingredients that the new recipe needs too stay in the machine. | **Off** | Map |
+| [MU Locomotives](#mu-locomotives) | Locomotives that face the other way help to move the train too. | **Off** | Map |
 | [Craft First](#craft-first) | Control + click a recipe to craft it before the rest of the queue. | On | None |
 | [Take Modules](#take-modules) | Alt + middle click a building to take all its modules. | On | None |
 
@@ -31,6 +32,9 @@ you play. In multiplayer, Map settings are the same for everyone.
 > **If you use Keep Ingredients:** turn it off first, and wait until no machine is still changing its
 > recipe. Then save. If a machine is still waiting for an inserter to empty it, the ingredients that the
 > mod keeps for it are lost.
+>
+> **If you use MU Locomotives:** turn it off first, then save. If you don't, some locomotives lose the
+> piece of fuel that they are burning. The fuel in their slots is safe.
 >
 > **If you use Dead Tree Filter:** check the filters in your deconstruction planners. Without the mod,
 > "Tree" marks living and dead trees, and "Dead tree" marks only one of the five kinds of dead tree.
@@ -144,6 +148,37 @@ one is taken out.
 - Fluids don't stay.
 - This only works for machines with "Set recipe" turned on in their circuit settings. After you turn
   that on, it can take 5 seconds until the feature works for that machine.
+
+## MU Locomotives
+
+In the game, only locomotives that face the way the train is moving push it. If a train has a locomotive
+at each end, the one that faces the other way does nothing. With this feature, all locomotives work
+together, like the multiple-unit (MU) trains in real life. It doesn't matter if they are at the ends or
+in the middle.
+
+- A train with one locomotive at each end speeds up as fast as one with two locomotives that both face
+  forward. It works in both directions, in automatic mode and when you drive.
+- **All locomotives use fuel.** Each one uses its own, also when it faces the other way. A locomotive
+  without fuel gives no power.
+- At least one locomotive that faces the way the train is moving needs fuel. Without that, the train
+  doesn't move, as in the normal game.
+- A train still needs a locomotive that faces backward to drive backward in automatic mode.
+- In the normal game, a train is also limited to a lower top speed if more locomotives face the other way.
+  With this feature, those locomotives make up for it, if they have fuel. This works for up to 8
+  locomotives that face the other way for each one that faces the way the train is moving. With more, the
+  train is slower than one with all locomotives facing forward.
+- You can mix fuels. As in the normal game, the top speed is the average of the fuels, but now of all
+  locomotives, and not only of those that face the way the train is moving. So it is about the same
+  in both directions.
+- If the locomotives or their fuels are not the same, the train can be a little slower than one with all
+  locomotives facing forward.
+- It works with locomotives and fuels from other mods, but only with locomotives that burn fuel.
+- You can turn it on or off at any time, also while trains are moving. When you turn it on, it works for
+  all trains that you already have.
+- This feature uses hidden copies of all train fuels. The mod adds them even when the feature is off. If
+  your mods add very many fuels, there are fewer copies of each. Trains with mixed fuels or many
+  locomotives can then be slower.
+- Trains with all locomotives facing the same way don't change.
 
 ## Craft First
 

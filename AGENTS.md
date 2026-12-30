@@ -1,6 +1,6 @@
 # Friday Facts That Never Were
 
-A Factorio mod with eight small features. Each has its own setting, except those that only work with
+A Factorio mod with nine small features. Each has its own setting, except those that only work with
 a hotkey.
 
 The rules, Factorio notes and release steps shared by all mods are in `../AGENTS.md`. Read that file too.
@@ -15,6 +15,7 @@ front of the command:
   for where you can build stay the same.
 - `CRAFT=false` and `DEAD=false` test with Craft Anywhere or Dead Tree Filter off.
 
-`tests/friday-facts-test` checks inserters, tree filters, empty drills and kept ingredients.
-`tests/friday-facts-player-test` checks mining an inserter by hand, crafting first, taking modules
-and the inventory slots for planners, with a real player.
+`tests/friday-facts-test` checks inserters, tree filters, empty drills, kept ingredients and MU locomotives.
+`tests/friday-facts-player-test` checks mining an inserter by hand, crafting first, taking modules,
+the inventory slots for planners and the fuel bars of MU locomotives, with a real player. It also
+adds 300 fuels, to check that the game still starts with that many.

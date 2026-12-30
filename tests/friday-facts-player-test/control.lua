@@ -1,5 +1,5 @@
--- Checks mining an inserter by hand (Tidy Inserters), Craft First, Take Modules and Free Planner Slots. A new headless
--- map has no player, so this runs on tests/player.zip, an empty map that has one. Each step starts
+-- Checks mining an inserter by hand (Tidy Inserters), Craft First, Take Modules, Free Planner Slots and
+-- the fuel bars of MU Locomotives. A new headless map has no player, so this runs on tests/player.zip, an empty map that has one. Each step starts
 -- STEP_TICKS after the last, since the game raises inventory events at the end of a tick. Results go to
 -- script-output/friday-facts-player-test.txt and the log; the last line is "RESULT PASS" or
 -- "RESULT FAIL".
@@ -486,6 +486,72 @@ script.on_event(defines.events.on_player_died, function()
   p.ticks_to_respawn = 1
 end)
 
+-- MU Locomotives: the fuel of the locomotive that faces the other way goes down every tick while someone
+-- looks at it, as it does in the one that pushes. Runs after the steps.
+local WATCH_TICKS = 40
+local engines
+local changes = {}
+local function fuel(engine)
+  local burner = engine.burner
+  return burner.inventory.get_item_count("coal") * 4e6 + burner.remaining_burning_fuel
+end
+
+local function watch_setup()
+  remote.call("friday-facts-test-hook", "set", "friday-facts-mu-locomotives", true)
+  s = game.create_surface("friday-facts-mu", { width = 400, height = 64 })
+  s.generate_with_lab_tiles = true
+  s.request_to_generate_chunks({ 0, 0 }, 6)
+  s.force_generate_chunk_requests()
+  for x = -149, 149, 2 do
+    s.create_entity({ name = "straight-rail", position = { x, 1 }, direction = defines.direction.east, force = p.force })
+  end
+  local stop = s.create_entity({
+    name = "train-stop", position = { 145, 3 }, direction = defines.direction.east, force = p.force,
+  })
+  stop.backer_name = "friday-facts-mu"
+  local cars = {}
+  for i, name in ipairs({ "locomotive", "cargo-wagon", "cargo-wagon", "locomotive" }) do
+    cars[i] = s.create_entity({
+      name = name, position = { 21 - 7 * i, 1 }, force = p.force,
+      direction = i == 4 and defines.direction.west or defines.direction.east,
+    })
+  end
+  engines = { pushing = cars[1], helping = cars[4] }
+  for _, engine in pairs(engines) do engine.insert({ name = "coal", count = 50 }) end
+  p.teleport({ -7, 4 }, s)
+  cars[1].train.schedule = { current = 1, records = { { station = stop.backer_name } } }
+  cars[1].train.manual_mode = false
+end
+
+local last_fuel
+-- What happens at the start of each part of WATCH_TICKS ticks, and what must be true at its end.
+local parts = {
+  { "nobody looks" },
+  { "its window is open", function() p.opened = engines.helping end, true },
+  { "the window is closed", function() p.opened = nil end },
+  { "the mouse is over it", function() p.update_selected_entity(engines.helping.position) end, true },
+}
+local function watch(tick)
+  if tick == 0 then return watch_setup() end
+  local part, at = parts[math.floor(tick / WATCH_TICKS) + 1], tick % WATCH_TICKS
+  local n = part and changes[part[1]] or 0
+  if at == 1 and part[2] then part[2]() end
+  if at == 6 then last_fuel, n = fuel(engines.helping), 0 end -- after a few ticks to get going
+  if at > 6 then
+    local now = fuel(engines.helping)
+    if now < last_fuel then n = n + 1 end
+    last_fuel = now
+  end
+  changes[part[1]] = n
+  if at == WATCH_TICKS - 1 then
+    if part[3] then
+      eq(n, WATCH_TICKS - 7, "MU: " .. part[1] .. ": its fuel goes down every tick")
+    else
+      eq(n <= 1, true, "MU: " .. part[1] .. ": its fuel goes down now and then (" .. n .. " times)")
+    end
+  end
+end
+
 local ticks = 0
 script.on_event(defines.events.on_tick, function()
   p = game.players[1]
@@ -498,6 +564,14 @@ script.on_event(defines.events.on_tick, function()
       say("FAIL error: " .. tostring(err))
       ok = false
     end
-    if step == steps[#steps] then say(ok and "RESULT PASS" or "RESULT FAIL") end
+  end
+  local after = ticks - #steps * STEP_TICKS
+  if after >= 0 and after < #parts * WATCH_TICKS then
+    local good, err = pcall(watch, after)
+    if not good then
+      say("FAIL error: " .. tostring(err))
+      ok = false
+    end
+    if after == #parts * WATCH_TICKS - 1 then say(ok and "RESULT PASS" or "RESULT FAIL") end
   end
 end)

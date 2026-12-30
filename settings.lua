@@ -43,4 +43,11 @@ data:extend({
     default_value = false,
     order = "d",
   },
+  {
+    type = "bool-setting",
+    name = "friday-facts-mu-locomotives",
+    setting_type = "runtime-global",
+    default_value = false,
+    order = "e",
+  },
 })

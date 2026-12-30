@@ -37,4 +37,18 @@ local dead_oak = table.deepcopy(data.raw.tree["dry-tree"])
 dead_oak.name = "friday-facts-dead_oak"
 local deadly_oak = table.deepcopy(data.raw.tree["dry-tree"])
 deadly_oak.name = "friday-facts-deadly-oak"
-data:extend({ offset_drill, acid_geyser, steam_drill, dead_oak, deadly_oak })
+
+-- A locomotive with twice the power that wastes half of its fuel, and keeps what is left of it.
+local strong = table.deepcopy(data.raw.locomotive.locomotive)
+strong.name = "friday-facts-strong-locomotive"
+strong.max_power = "1200kW"
+strong.energy_source.effectivity = 0.5
+strong.energy_source.burnt_inventory_size = 2
+local ash_fuel = table.deepcopy(data.raw.item.coal)
+ash_fuel.name = "friday-facts-ash-fuel"
+ash_fuel.burnt_result = "iron-ore"
+-- A fuel that a locomotive burns in 10 ticks.
+local tiny_fuel = table.deepcopy(data.raw.item.coal)
+tiny_fuel.name = "friday-facts-tiny-fuel"
+tiny_fuel.fuel_value = "100kJ"
+data:extend({ offset_drill, acid_geyser, steam_drill, dead_oak, deadly_oak, strong, ash_fuel, tiny_fuel })
