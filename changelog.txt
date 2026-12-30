@@ -1,4 +1,6 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.1.0
+Date: 2026-12-30
   Features:
     - MU Locomotives (off by default): all locomotives of a train work together, also those that face
       the other way. A train with one locomotive at each end speeds up as fast as one with two that
