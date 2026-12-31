@@ -8,7 +8,7 @@ their keys under Settings > Controls. You don't need any other mods.
 | --- | --- | --- | --- |
 | [Tidy Inserters](#tidy-inserters) | When you mine an inserter, you also get the item it dropped on the ground. | On | Map |
 | [Dead Tree Filter](#dead-tree-filter) | Adds "Dead tree" to the filters of the deconstruction planner. | **Off** | Startup |
-| [Craft Anywhere](#craft-anywhere) | All recipes work on every planet and space platform. | **Off** | Startup |
+| [Craft Anywhere](#craft-anywhere) | Removes planet and platform limits from recipes. | **Off** | Startup |
 | [Remove Empty Drills](#remove-empty-drills) | Robots remove mining drills that have no ore left. | **Off** | Map |
 | [Free Planner Slots](#free-planner-slots) | Blueprints and planners don't use up your inventory space. | **Off** | Map |
 | [Keep Ingredients](#keep-ingredients) | When a circuit signal changes a recipe, ingredients that the new recipe needs too stay in the machine. | **Off** | Map |
@@ -21,23 +21,29 @@ you play. In multiplayer, Map settings are the same for everyone.
 
 > **Before you uninstall**
 >
-> **If you use Free Planner Slots:** the extra slots go away by themselves when you remove the mod. Items
-> that no longer fit fall on the ground next to your character, also for players who are offline. To
-> avoid this, make some room in your inventory first.
+> First, in Settings > Mod settings > Map:
+>
+> - **If you use Keep Ingredients:** turn it off, and wait until no machine is still changing its recipe. If
+>   a machine is waiting for an inserter, empty its output yourself. If you don't, the ingredients that the
+>   mod keeps for it are lost.
+> - **If you use MU Locomotives:** turn it off. If you don't, some locomotives lose the piece of fuel that
+>   they are burning. The fuel in their slots is safe.
+>
+> Then, in the game:
+>
+> - **If you use Free Planner Slots:** make some room in your inventory. The extra slots go away when you
+>   remove the mod. Items that no longer fit fall on the ground next to your character, also for players
+>   who are offline.
+> - **If you use Craft Anywhere:** write down which machines have a recipe that isn't normally allowed where
+>   they are. They lose it when you load the save, and installing the mod again doesn't bring it back.
+> - **If you use Dead Tree Filter:** check the filters in your deconstruction planners. Without the mod,
+>   "Tree" marks living and dead trees, and "Dead tree" marks only one of the five kinds of dead tree.
+>
+> Save the game, and then remove the mod.
 >
 > **If another mod gives your whole team more inventory slots:** those slots may go away too, even if
 > you don't use Free Planner Slots. When you add or remove this mod, the game counts the team's
 > bonuses again and only keeps the ones from research.
->
-> **If you use Keep Ingredients:** turn it off first, and wait until no machine is still changing its
-> recipe. Then save. If a machine is still waiting for an inserter to empty it, the ingredients that the
-> mod keeps for it are lost.
->
-> **If you use MU Locomotives:** turn it off first, then save. If you don't, some locomotives lose the
-> piece of fuel that they are burning. The fuel in their slots is safe.
->
-> **If you use Dead Tree Filter:** check the filters in your deconstruction planners. Without the mod,
-> "Tree" marks living and dead trees, and "Dead tree" marks only one of the five kinds of dead tree.
 
 ## Tidy Inserters
 
@@ -75,8 +81,8 @@ the word "dead" in their internal name, such as `dead-oak` or `oak_dead`.
 ## Craft Anywhere
 
 In Space Age, some recipes only work in one place. For example, you can only make biochambers on
-Gleba and electromagnetic plants on Fulgora. With this feature, all recipes work everywhere. This
-includes recipes from other mods.
+Gleba. With this feature, you can make them on Nauvis too. It removes the planet and platform limits
+from all recipes, also those from other mods.
 
 - The rules for where you can build stay the same. For example, you still can't put burner machines
   or regular chests on a space platform.
@@ -111,9 +117,9 @@ When a mining drill has no ore left, it is marked for deconstruction, and your r
 
 You get one more inventory slot for each blueprint, blueprint book, deconstruction planner, and upgrade
 planner that you carry. You still see them in your inventory, but they don't use up your space. The
-hotbar works as usual.
+quickbar works as usual.
 
-- **In multiplayer, your whole team shares the extra slots.** Everyone gets as many as the player who
+- **In multiplayer, everyone on your team gets the same number of extra slots:** as many as the player who
   needs the most. For example, if you carry 5 planners and a teammate carries 2, you both get 5.
 - A planner in your hand counts too, so you can put it away even if your inventory is full. This doesn't
   work if other items already fill your extra slots.
@@ -178,7 +184,8 @@ in the middle.
   all trains that you already have.
 - This feature uses hidden copies of all train fuels. The mod adds them even when the feature is off. If
   your mods add very many fuels, there are fewer copies of each. Trains with mixed fuels or many
-  locomotives can then be slower.
+  locomotives can then be slower. With about 2000 fuels or more, there are no copies, and this feature
+  does nothing.
 - Trains with all locomotives facing the same way don't change.
 
 ## Craft First
