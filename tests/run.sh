@@ -21,6 +21,7 @@ read-data=__PATH__executable__/../../data
 write-data=$(win "$work/data")
 INI
 cp -r "$repo" "$work/mods/friday-facts-that-never-were" && rm -rf "$work/mods/friday-facts-that-never-were/.git" "$work/mods/friday-facts-that-never-were/tests"
+sed -i 's/"title": "\([^"]*\)"/"title": "\1 (experimental)"/' "$work/mods/friday-facts-that-never-were/info.json"
 # Only a mod itself can change its map settings, and no script can click in the crafting menu or press a
 # key, so the test copy gets a way for the harness to ask for these.
 cat >> "$work/mods/friday-facts-that-never-were/control.lua" <<'LUA'
@@ -63,7 +64,7 @@ cat > "$work/mods/mod-list.json" <<JSON
 JSON
 cfg="$(win "$work/config.ini")"; mods="$(win "$work/mods")"; save="$(win "$work/test.zip")"
 
-# The player test has its own folder, so both can run at once. It needs only the base game.
+# The player test has its own folder, so both can run at once. It never loads Space Age.
 pwork="$work/player"
 mkdir -p "$pwork/mods" "$pwork/data"
 sed "s|^write-data=.*|write-data=$(win "$pwork/data")|" "$work/config.ini" > "$pwork/config.ini"
@@ -76,15 +77,21 @@ player_test=$!
 "$exe" --config "$cfg" --mod-directory "$mods" --create "$save" > "$work/create.log" 2>&1 \
   || { tail -20 "$work/create.log"; exit 1; }
 "$exe" --config "$cfg" --mod-directory "$mods" --benchmark "$save" --benchmark-ticks 4200 \
-  $audio > "$work/bench.log" 2>&1 || true
-wait "$player_test" || true
+  $audio > "$work/bench.log" 2>&1 && status=0 || status=$?
+wait "$player_test" && player_status=0 || player_status=$?
 
+# The game must also end without an error, since a script can still fail after the last check.
 failed=0
-for run in "$work friday-facts-test" "$pwork friday-facts-player-test"; do
-  folder="${run% *}" name="${run##* }"
+for run in "$status $work friday-facts-test" "$player_status $pwork friday-facts-player-test"; do
+  code="${run%% *}" name="${run##* }"
+  folder="${run#* }" folder="${folder% *}"
   out="$folder/data/script-output/$name.txt"
   echo "== $name"
-  if [ -f "$out" ]; then cat "$out"; else echo "no results; see $folder/bench.log"; tail -40 "$folder/bench.log"; fi
-  grep -qs "RESULT PASS" "$out" || failed=1
+  if [ -f "$out" ]; then cat "$out"; else echo "no results"; fi
+  if [ "$code" != 0 ] || [ "$(tail -n 1 "$out" 2>/dev/null)" != "RESULT PASS" ]; then
+    failed=1
+    echo "FAILED: the game ended with code $code; see $folder/bench.log"
+    tail -40 "$folder/bench.log"
+  fi
 done
 exit $failed
