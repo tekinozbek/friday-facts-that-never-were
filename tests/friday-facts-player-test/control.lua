@@ -166,6 +166,38 @@ local function crafting()
   clear_queue()
   for _, e in pairs(s.find_entities_filtered({ name = "item-on-ground" })) do e.destroy() end
 
+  -- More ingredients than 1000 slots can hold.
+  local chests, bonus = 0, p.force.character_inventory_slots_bonus
+  for _ = 1, 14 do
+    main().insert({ name = "iron-plate", count = 8000 })
+    chests = chests + craft("iron-chest", 1000)
+  end
+  eq(chests, 14000, "a very long queue")
+  main().clear()
+  main().insert({ name = "iron-plate", count = 2 })
+  fill()
+  craft_first("iron-gear-wheel", 1)
+  eq(queue(), "1 iron-gear-wheel, 14000 iron-chest", "a gear goes before it, and no chest is lost")
+  eq(on_ground(), 0, "and nothing is on the ground")
+  eq(p.force.character_inventory_slots_bonus, bonus, "and the team's bonus is as before")
+  main().clear()
+  while p.crafting_queue do -- in parts, so that nothing falls on the ground
+    p.cancel_crafting({ index = p.crafting_queue_size, count = 500 })
+    main().clear()
+  end
+
+  -- A scenario or another mod can disable a recipe that is in the queue.
+  for disabled, name in pairs({ ["iron-chest"] = "iron-chest", ["electronic-circuit"] = "inserter" }) do
+    main().insert({ name = "iron-plate", count = 50 })
+    main().insert({ name = "copper-plate", count = 50 })
+    craft(name, 2)
+    p.force.recipes[disabled].enabled = false
+    craft_first("iron-gear-wheel", 1)
+    eq(queue(), "2 " .. name .. ", 1 iron-gear-wheel", disabled .. " was disabled: nothing is lost, and the gear goes to the end")
+    p.force.recipes[disabled].enabled = true
+    clear_queue()
+  end
+
   -- God mode has its own inventory, and no character.
   local character = p.character
   p.set_controller({ type = defines.controllers.god })

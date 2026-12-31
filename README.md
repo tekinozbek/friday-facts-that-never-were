@@ -195,7 +195,8 @@ Mac) when you click a recipe, and it goes to the front instead.
 - If the recipe needs intermediate products, such as gears, they go to the front too.
 - It only uses items that the rest of the queue doesn't need. Nothing in the queue is lost.
 - The item that is being made right now waits, and starts again from the beginning later. You only lose
-  the time already spent on that one item.
+  the time already spent on that one item. If you craft more of the same item, it doesn't start again.
+- If a recipe in the queue was disabled, for example by another mod, the new items go to the end instead.
 
 ## Take Modules
 

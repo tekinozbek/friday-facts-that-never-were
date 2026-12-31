@@ -12,8 +12,19 @@ local COUNTS = {
   ["friday-facts-craft-first-5"] = 5,
   ["friday-facts-craft-first-all"] = "all",
 }
--- Room for the ingredients that come back. Without it, a full inventory would drop them on the ground.
-local SPARE_SLOTS = 1000
+
+-- How many inventory slots all ingredients of a queue can take up when they come back.
+local function count_slots(queue)
+  local slots = 0
+  for _, item in ipairs(queue) do
+    for _, ingredient in pairs(prototypes.recipe[item.recipe].ingredients) do
+      if ingredient.type == "item" then
+        slots = slots + math.ceil(ingredient.amount * item.count / prototypes.item[ingredient.name].stack_size)
+      end
+    end
+  end
+  return slots
+end
 
 local function craft_first(player, recipe, count)
   local queue = player.crafting_queue
@@ -23,9 +34,17 @@ local function craft_first(player, recipe, count)
   count = player.begin_crafting({ recipe = recipe, count = count })
   if count == 0 or not queue then return end
 
-  -- The whole team gets the room for a moment, since a player in god mode has no slots bonus of their own.
   local force = player.force
-  force.character_inventory_slots_bonus = force.character_inventory_slots_bonus + SPARE_SLOTS
+  -- A recipe that was disabled after it was queued can't be added again, so then the new items stay at the
+  -- end.
+  for _, item in ipairs(queue) do
+    if not force.recipes[item.recipe].enabled then return end
+  end
+
+  -- Without enough room for the ingredients that come back, the game would drop them on the ground.
+  -- The whole team gets the room for a moment, since a player in god mode has no slots bonus of their own.
+  local spare_slots = count_slots(player.crafting_queue)
+  force.character_inventory_slots_bonus = force.character_inventory_slots_bonus + spare_slots
   for i = player.crafting_queue_size, 1, -1 do
     -- Cancelling a craft also cancels its intermediate products, so the queue can get shorter by more.
     local item = (player.crafting_queue or {})[i]
@@ -38,7 +57,7 @@ local function craft_first(player, recipe, count)
       player.begin_crafting({ recipe = item.recipe, count = item.count, silent = true })
     end
   end
-  force.character_inventory_slots_bonus = force.character_inventory_slots_bonus - SPARE_SLOTS
+  force.character_inventory_slots_bonus = force.character_inventory_slots_bonus - spare_slots
 
   -- Adding more of what is being made right now shouldn't start it over.
   local first = player.crafting_queue
