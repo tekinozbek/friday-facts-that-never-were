@@ -171,6 +171,18 @@ local definitions = {
       eq(dump(c), "electronic-circuit=4", "without a signal, the circuits are ejected")
     end,
   } },
+  -- The game only sets the next recipe once the products are gone, so until then the mod can't know that
+  -- there is none.
+  { "no signal, products", 0, {
+    [0] = function(c) signal(c, "iron-gear-wheel") end,
+    [5] = function(c) c.plates = c.machine.insert({ name = "iron-plate", count = 21 }) end,
+    [START] = function(c) signal(c) end,
+    [START + 200] = function(c)
+      eq(c.plates .. ": " .. dump(c), "21: iron-gear-wheel=10", "without a signal, the plate that is left waits for the products")
+      c.machine.get_inventory(DUMP).clear()
+    end,
+    [START + 215] = function(c) eq(dump(c), "iron-plate=1", "and is ejected when they are gone") end,
+  } },
   { "quality", 0, {
     [0] = function(c) signal(c, "speed-module") end,
     [5] = function(c) put(c, { ["electronic-circuit"] = 4 }) end,

@@ -144,7 +144,8 @@ one is taken out.
   use. The machine waits for that. You don't see the kept ingredients in the machine while it waits.
 - If you mine the machine while it waits, you get the kept ingredients too.
 - Ingredients only stay if the new recipe has the same quality.
-- If there is no signal for a new recipe, everything is ejected as usual.
+- If there is no signal for a new recipe, everything is ejected. Take out the finished products first. The
+  ingredients only come out after that.
 - Fluids don't stay.
 - This only works for machines with "Set recipe" turned on in their circuit settings. After you turn
   that on, it can take 5 seconds until the feature works for that machine.
