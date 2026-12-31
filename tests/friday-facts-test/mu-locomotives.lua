@@ -65,6 +65,10 @@ local definitions = {
   { "eight_mu", ">w<<<<<<<<", {} },
   { "tiny", ">wwww>", { fuel = { { TINY, 100 }, { TINY, 100 } } } },
   { "tiny_mu", ">wwww<", { fuel = { { TINY, 100 }, { TINY, 100 } } } },
+  { "tiny_split", ">wwww<", { fuel = { { TINY, 100 }, { TINY, 100 } } } },
+  { "last_ash", ">wwww>", { engine = { STRONG, STRONG }, fuel = { { ASHES, 20 }, { ASHES, 1 } } } },
+  { "last_ash_mu", ">wwww<", { engine = { STRONG, STRONG }, fuel = { { ASHES, 20 }, { ASHES, 1 } } } },
+  { "last_ash_full", ">wwww<", { engine = { STRONG, STRONG }, full = true, fuel = { { ASHES, 20 }, { ASHES, 1 } } } },
   { "refuel", ">www<<", { fuel = { { COAL, 50 }, { COAL, 50 }, false } } },
 }
 
@@ -78,11 +82,28 @@ local function energy(engine)
   for _, item in pairs(engine.burner.inventory.get_contents()) do
     total = total + item.count * prototypes.item[item.name].fuel_value
   end
-  return total + remote.call("friday-facts-test-hook", "mu_spare", engine.train.id, engine.unit_number)
+  return total + remote.call("friday-facts-test-hook", "mu_spare", engine.unit_number)
+end
+
+local function spare(engine)
+  return remote.call("friday-facts-test-hook", "mu_spare", engine.unit_number)
+end
+
+-- The energy of all locomotives in all trains.
+local function all_energy()
+  local total = 0
+  for _, case in pairs(cases) do
+    for _, engine in ipairs(case.engines) do total = total + energy(engine) end
+  end
+  return total
+end
+
+local function ashes(name)
+  return cases[name].engines[2].burner.burnt_result_inventory.get_item_count("iron-ore")
 end
 
 local function build(i, layout, options)
-  local y = (i - 24) * 8 + 1
+  local y = (i - 26) * 8 + 1
   for x = WEST_END, EAST_END, 2 do
     s.create_entity({ name = "straight-rail", position = { x, y }, direction = defines.direction.east, force = "player" })
   end
@@ -160,6 +181,16 @@ local steps = {
     -- Both have moved for the same time now.
     check(math.abs(speed("dry") - cases.off_single.start_speed) < 0.001, "MU: a locomotive without fuel gives no power")
   end,
+  -- Turning the setting off and on doesn't change what the trains use in the end, which LOOK checks.
+  [START + 33] = function()
+    set(false) -- the locomotives pay for the time before here
+    local before, kept = all_energy(), spare(cases.tiny_mu.engines[1])
+    set(true)
+    set(false)
+    check(kept > 0 and math.abs(all_energy() - before) < 1,
+      ("MU: turning it on and off again loses no fuel (%.0f J, %.0f J has no room yet)"):format(all_energy() - before, kept))
+    set(true)
+  end,
   [START + 60] = function()
     local case = cases.split
     check(not is_normal("split"), "MU: a train that is about to be split has the extra power")
@@ -167,6 +198,29 @@ local steps = {
     case.cars[3].disconnect_rolling_stock(defines.rail_direction.back)
     check(case.engines[1].train.id ~= case.engines[2].train.id and is_normal("split"),
       "MU: the parts of a split train lose the extra power at once")
+    local a, b = used("split", 2), used("pair", 2)
+    check(b > 0.5 and math.abs(a - b) < 0.021, ("MU: and the back one paid for its help until then (%.2f MJ, the game's %.2f MJ)"):format(a, b))
+
+    case = cases.tiny_split
+    local front, back = case.engines[1], case.engines[2]
+    local schedule = front.train.schedule
+    front.train.manual_mode = true -- both pay for the time before here
+    local before, a_spare, b_spare = energy(front) + energy(back), spare(front), spare(back)
+    local function same() return math.abs(energy(front) + energy(back) - before) < 1 end
+    case.cars[3].disconnect_rolling_stock(defines.rail_direction.front)
+    check(a_spare > 0 and b_spare > 0 and front.train.id ~= back.train.id and same(),
+      "MU: both halves of a split train keep the fuel that has no room yet")
+    case.cars[3].connect_rolling_stock(defines.rail_direction.front)
+    check(front.train.id == back.train.id and same(), "MU: and so does the train when they are joined again")
+    case.cars[3].disconnect_rolling_stock(defines.rail_direction.front)
+    case.back_energy = energy(back)
+    front.train.schedule = schedule
+    front.train.manual_mode = false
+  end,
+  [START + 110] = function()
+    local front, back = cases.tiny_split.engines[1], cases.tiny_split.engines[2]
+    check(front.train.speed > 0 and spare(front) == 0, "MU: a train with one locomotive burns the fuel that had no room")
+    check(math.abs(energy(back) - cases.tiny_split.back_energy) < 1, "MU: and the other half, which stands still, uses none")
   end,
   [START + 100] = function()
     -- As another mod or the map editor would.
@@ -218,6 +272,9 @@ local steps = {
     end
   end,
   [LOOK + 1] = function()
+    check(ashes("last_ash") == 1 and ashes("last_ash_mu") == 1 and not fuel_name(cases.last_ash_mu.engines[2]),
+      ("MU: the last fuel leaves something too (%d, the game's %d)"):format(ashes("last_ash_mu"), ashes("last_ash")))
+    check(ashes("last_ash_full") == 1, "MU: and once if it had to wait for room (" .. ashes("last_ash_full") .. ")")
     uses("mu", 1, "pair", 1, "the front locomotive uses its own fuel")
     uses("mu", 2, "pair", 2, "the back locomotive uses its own fuel")
     uses("mu_west", 1, "pair", 1, "the back locomotive uses its own fuel in the other direction")
@@ -239,10 +296,16 @@ local steps = {
     check(used("runs_dry", 2) == 4 and is_normal("runs_dry"),
       "MU: a locomotive that ran out of fuel stops helping")
     for i, engine in ipairs(cases.ash_mu.engines) do
-      local ashes = engine.burner.burnt_result_inventory.get_item_count("iron-ore")
+      local kept = engine.burner.burnt_result_inventory.get_item_count("iron-ore")
       local gone = 20 - engine.burner.inventory.get_item_count(ASHES) - 1 -- one still burns
-      check(gone > 2 and ashes == gone, ("MU: locomotive %d keeps what is left of burned fuel (%d of %d)"):format(i, ashes, gone))
+      check(gone > 2 and kept == gone, ("MU: locomotive %d keeps what is left of burned fuel (%d of %d)"):format(i, kept, gone))
     end
+  end,
+  [START + 440] = function()
+    local burner = cases.last_ash_full.engines[2].burner
+    check(energy(cases.last_ash_full.engines[2]) == 0 and fuel_name(cases.last_ash_full.engines[2]) == ASHES,
+      "MU: with no room for what is left of the last fuel, it waits")
+    burner.burnt_result_inventory.clear()
   end,
   [OFF] = function()
     check(not is_normal("mu"), "MU: a train has the extra power while the setting is on")

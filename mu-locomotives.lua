@@ -39,9 +39,13 @@ local MANUAL = { [defines.train_state.manual_control] = true, [defines.train_sta
 --   last: when it was last looked at
 --   burning: by unit number, what each locomotive burned then: name and left (energy)
 --   helped: by unit number, the locomotives that had fuel then, so they gave power if they faced back
---   spare: by unit number, energy that was left when the next fuel started. The game has no room for it
---     in a new piece, so it is added when some of that is used.
 --   front, back: how much of the other side's power the locomotives that face this way got then, 0 to 1
+--   front_burners, back_burners: the locomotives that burn fuel then, by the way they face
+-- storage.mu_spare: by unit number, energy that was left when the next fuel started. The game has no room
+--   for it in a new piece, so it is added when some of that is used. Also kept while the setting is off.
+--   Each has:
+--   locomotive, energy
+--   loose: true if its train isn't in mu_trains, so that nothing else adds it
 -- storage.mu_queue: by tick, a list of ids of the trains to look at then
 -- storage.mu_new: new trains without locomotives in both directions, to look at in the next tick
 
@@ -90,9 +94,29 @@ local function restore(locomotive)
   if fuel then set_burning(burner, fuel, burning.quality, burner.remaining_burning_fuel) end
 end
 
+-- Made when it is needed, since a save from an older build doesn't have it.
+local function get_spares()
+  storage.mu_spare = storage.mu_spare or {}
+  return storage.mu_spare
+end
+
+local function get_spare(locomotive)
+  local spare = get_spares()[locomotive.unit_number]
+  return spare and spare.energy or 0
+end
+
+local function set_spare(locomotive, energy)
+  get_spares()[locomotive.unit_number] = energy > 0 and { locomotive = locomotive, energy = energy } or nil
+end
+
+-- For a train that this no longer looks at.
 local function restore_train(train)
   for _, side in pairs(train.locomotives) do
-    for _, locomotive in pairs(side) do restore(locomotive) end
+    for _, locomotive in pairs(side) do
+      restore(locomotive)
+      local spare = get_spares()[locomotive.unit_number]
+      if spare then spare.loose = true end
+    end
   end
 end
 
@@ -115,14 +139,20 @@ local function has_room(burner)
   return results.can_insert(item), item
 end
 
+-- Ends the fuel that was burned last and keeps what is left of it. Returns whether there was room for that.
+local function finish(burner)
+  local room, item = has_room(burner)
+  if not room then return false end
+  if item then burner.burnt_result_inventory.insert(item) end
+  burner.currently_burning = nil
+  return true
+end
+
 -- Starts to burn the next fuel, as the game does when a locomotive needs it. Returns its energy, or nil.
 local function light(locomotive)
   local burner = locomotive.burner
   local stack = next_fuel(burner)
-  if not stack then return end
-  local room, item = has_room(burner)
-  if not room then return end
-  if item then burner.burnt_result_inventory.insert(item) end
+  if not stack or not finish(burner) then return end
   local name, quality, left = stack.name, stack.quality, stack.prototype.fuel_value
   stack.count = stack.count - 1
   local statistics = locomotive.force.get_item_production_statistics(locomotive.surface)
@@ -134,13 +164,21 @@ end
 -- Takes energy from the fuel of a locomotive.
 local function use_fuel(locomotive, energy)
   local burner = locomotive.burner
+  local spare = get_spare(locomotive)
+  if spare > 0 then
+    set_spare(locomotive, spare - energy)
+    energy = math.max(0, energy - spare)
+  end
   local _, _, left = get_burning(burner)
   left = left or 0
   while energy >= left do
     energy = energy - left
     left = light(locomotive)
     if not left then
-      if burner.currently_burning then burner.remaining_burning_fuel = 0 end
+      if burner.currently_burning then
+        burner.remaining_burning_fuel = 0
+        finish(burner) -- if there is no room, refill tries again
+      end
       return
     end
   end
@@ -176,7 +214,9 @@ end
 local function get_full_ticks(entry, pushing)
   local ticks = 0
   for _, locomotive in ipairs(pushing) do
-    ticks = math.max(ticks, get_used(locomotive, entry.burning[locomotive.unit_number]) / get_use(locomotive))
+    if locomotive.valid then
+      ticks = math.max(ticks, get_used(locomotive, entry.burning[locomotive.unit_number]) / get_use(locomotive))
+    end
   end
   return math.min(ticks, game.tick - entry.last)
 end
@@ -185,8 +225,21 @@ end
 local function pay(entry, helping, full_ticks)
   if full_ticks == 0 then return end
   for _, locomotive in ipairs(helping) do
-    if entry.helped[locomotive.unit_number] then use_fuel(locomotive, full_ticks * get_use(locomotive)) end
+    if locomotive.valid and entry.helped[locomotive.unit_number] then
+      use_fuel(locomotive, full_ticks * get_use(locomotive))
+    end
   end
+end
+
+-- Both sides use fuel for the time since the last look. This also works when the train is gone, since it was
+-- split or joined.
+local function settle(entry)
+  local front, back = entry.front_burners, entry.back_burners
+  if not front then return end -- it is new, or from version 1.1.0
+  -- Read both before anyone pays, since what a side pays is not for pushing.
+  local front_ticks, back_ticks = get_full_ticks(entry, front), get_full_ticks(entry, back)
+  pay(entry, back, front_ticks * entry.front)
+  pay(entry, front, back_ticks * entry.back)
 end
 
 -- The push of a locomotive with the fuel that it burns now or next, and the top speed of that fuel. 0
@@ -280,20 +333,23 @@ local function boost(pushing, helping, all_pushing, all_helping, helped)
 end
 
 -- Adds the spare energy to the fuel of a locomotive, and starts the next one if there is little left.
--- Returns the energy that has no room yet.
-local function refill(locomotive, spare, early_ticks)
+-- What has no room yet stays spare.
+local function refill(locomotive, early_ticks)
   local burner = locomotive.burner
   local fuel, _, left = get_burning(burner)
-  local total, enough = (left or 0) + spare, early_ticks * get_use(locomotive)
+  local total, enough = (left or 0) + get_spare(locomotive), early_ticks * get_use(locomotive)
   while total <= enough do
     local new = light(locomotive)
     if not new then break end
     fuel, total = get_burning(burner), total + new
   end
-  if not fuel then return 0 end
+  if not fuel then
+    if burner.currently_burning then finish(burner) end -- it was used up, but there was no room
+    return
+  end
   local now = math.min(total, prototypes.item[fuel].fuel_value)
   if now ~= left then burner.remaining_burning_fuel = now end
-  return total - now
+  set_spare(locomotive, total - now)
 end
 
 -- How long until the next look at a train, at most period ticks. Each train has its own turn in the
@@ -332,13 +388,10 @@ end
 
 local function update(entry, id)
   local train, tick = entry.train, game.tick
+  settle(entry)
   local sides = train.locomotives
   local front, back = get_burners(sides.front_movers), get_burners(sides.back_movers)
-
-  -- Read both before anyone pays, since what a side pays is not for pushing.
-  local front_ticks, back_ticks = get_full_ticks(entry, front), get_full_ticks(entry, back)
-  pay(entry, back, front_ticks * entry.front)
-  pay(entry, front, back_ticks * entry.back)
+  entry.front_burners, entry.back_burners = front, back
 
   local state, stopped = train.state, train.speed == 0
   local manual = MANUAL[state]
@@ -347,11 +400,7 @@ local function update(entry, id)
   local early_ticks = EARLY_TICKS + id % EARLY_SPREAD
   if not waits and not (stopped and manual) then
     for _, side in ipairs({ front, back }) do
-      for _, locomotive in ipairs(side) do
-        local unit = locomotive.unit_number
-        local spare = refill(locomotive, entry.spare[unit] or 0, early_ticks)
-        entry.spare[unit] = spare > 0 and spare or nil
-      end
+      for _, locomotive in ipairs(side) do refill(locomotive, early_ticks) end
     end
   end
   entry.helped = {}
@@ -368,7 +417,7 @@ local function update(entry, id)
         local unit, use = locomotive.unit_number, get_use(locomotive)
         entry.burning[unit] = { name = name, left = left }
         -- Until the next fuel must start, and before the game runs out of this one.
-        local next_ticks = math.floor((left + (entry.spare[unit] or 0)) / use) - early_ticks + 1
+        local next_ticks = math.floor((left + get_spare(locomotive)) / use) - early_ticks + 1
         wait = math.min(wait, math.max(MIN_WAIT, next_ticks), math.max(1, math.floor(left / use) - 1))
       end
     end
@@ -383,13 +432,16 @@ local function update(entry, id)
   end
 end
 
--- spare (optional): the spare energy of the trains that this one was made from.
-local function add(train, spare)
+local function add(train)
   local sides = train.locomotives
   if #sides.front_movers > 0 and #sides.back_movers > 0 then
-    local entry = {
-      train = train, last = game.tick, burning = {}, helped = {}, spare = spare or {}, front = 0, back = 0,
-    }
+    local entry = { train = train, last = game.tick, burning = {}, helped = {}, front = 0, back = 0 }
+    for _, side in pairs(sides) do
+      for _, locomotive in pairs(side) do
+        local spare = get_spares()[locomotive.unit_number]
+        if spare then spare.loose = nil end
+      end
+    end
     storage.mu_trains[train.id] = entry
     update(entry, train.id)
   else
@@ -400,6 +452,7 @@ local function add(train, spare)
 end
 
 local function find_all()
+  for _, entry in pairs(storage.mu_trains or {}) do settle(entry) end
   storage.mu_trains, storage.mu_queue, storage.mu_new = nil, nil, nil
   local on = enabled()
   if on then storage.mu_trains, storage.mu_queue, storage.mu_new = {}, {}, {} end
@@ -411,13 +464,13 @@ end
 script.on_event(defines.events.on_train_created, function(event)
   local trains = storage.mu_trains
   if not trains then return end
-  local spare = {}
   for _, id in pairs({ event.old_train_id_1 or false, event.old_train_id_2 or false }) do
-    for unit, energy in pairs(id and trains[id] and trains[id].spare or {}) do spare[unit] = energy end
+    if id and trains[id] then
+      settle(trains[id])
+      trains[id] = nil
+    end
   end
-  if event.old_train_id_1 then trains[event.old_train_id_1] = nil end
-  if event.old_train_id_2 then trains[event.old_train_id_2] = nil end
-  add(event.train, spare)
+  add(event.train)
 end)
 
 script.on_event(defines.events.on_train_changed_state, function(event)
@@ -456,6 +509,24 @@ script.on_nth_tick(1, function(event)
     local entry = storage.mu_trains[id]
     if entry and entry.tick == event.tick then
       if entry.train.valid then update(entry, id) else storage.mu_trains[id] = nil end
+    end
+  end
+end)
+
+-- Adds the spare energy of locomotives in other trains, or in all of them while the setting is off.
+script.on_nth_tick(MIN_WAIT, function()
+  for unit, spare in pairs(storage.mu_spare or {}) do
+    local locomotive = spare.locomotive
+    if not locomotive.valid then
+      storage.mu_spare[unit] = nil
+    elseif spare.loose then
+      local fuel, _, left = get_burning(locomotive.burner)
+      local room = fuel and prototypes.item[fuel].fuel_value - left or 0
+      if room > 0 then
+        locomotive.burner.remaining_burning_fuel = left + math.min(room, spare.energy)
+        spare.energy = spare.energy - room
+        if spare.energy <= 0 then storage.mu_spare[unit] = nil end
+      end
     end
   end
 end)

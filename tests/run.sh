@@ -33,9 +33,9 @@ remote.add_interface("friday-facts-test-hook", {
   end,
   set = function(name, value) settings.global[name] = { value = value } end,
   -- The energy that MU Locomotives keeps for a locomotive until there is room for it.
-  mu_spare = function(id, unit)
-    local entry = storage.mu_trains and storage.mu_trains[id]
-    return entry and entry.spare[unit] or 0
+  mu_spare = function(unit)
+    local spare = (storage.mu_spare or {})[unit]
+    return spare and spare.energy or 0
   end,
   mu_most_at_once = function()
     local most = 0
