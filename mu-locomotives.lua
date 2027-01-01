@@ -68,8 +68,10 @@ for i, kind in ipairs(prototypes.mod_data[PREFIX .. "kinds"].data.kinds) do
   end
 end
 
+-- With too many fuels, there are no copies. Then the other locomotives can't help, so they mustn't use
+-- fuel either.
 local function enabled()
-  return settings.global[SETTING].value
+  return next(copies) ~= nil and settings.global[SETTING].value
 end
 
 -- What a locomotive burns: the name of the normal fuel, its quality, and the energy left. Nil if nothing.

@@ -1,4 +1,5 @@
-# Runs the tests in headless Factorio on every push, without and with Space Age, and with one feature off.
+# Runs the tests in headless Factorio on every push, without and with Space Age, with one feature off,
+# and with too many fuels for MU Locomotives.
 name: Tests
 on:
   push:
@@ -23,6 +24,7 @@ jobs:
           - { space_age: 1, craft: true, dead: true }
           - { space_age: 1, craft: false, dead: true }
           - { space_age: 1, craft: true, dead: false }
+          - { space_age: 0, craft: true, dead: true, fuels: 2500 }
     steps:
       - uses: actions/checkout@v7
       # The newest stable version, the one that players have, checked against the published checksum.
@@ -39,3 +41,4 @@ jobs:
           SPACE_AGE: ${{ matrix.space_age }}
           CRAFT: ${{ matrix.craft }}
           DEAD: ${{ matrix.dead }}
+          FUELS: ${{ matrix.fuels }}

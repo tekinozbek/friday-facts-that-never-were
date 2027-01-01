@@ -4,7 +4,8 @@
 # friday-facts-test harness, and prints the harness's results. At the same time, it checks what needs
 # a player with the friday-facts-player-test harness, on player.zip, an empty map that has one.
 #   bash tests/run.sh [path/to/factorio.exe]      (SPACE_AGE=1 to also load Space Age,
-#   CRAFT=false or DEAD=false to test with Craft Anywhere or Dead Tree Filter off)
+#   CRAFT=false or DEAD=false to test with Craft Anywhere or Dead Tree Filter off,
+#   FUELS=2500 for so many fuels that MU Locomotives can't work)
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(dirname "$here")"
@@ -12,7 +13,7 @@ exe="${1:-/c/Program Files (x86)/Steam/steamapps/common/Factorio/bin/x64/factori
 # Headless Factorio has no sound, and doesn't know this option.
 audio=--disable-audio; [[ "$exe" == *.exe ]] || audio=
 # One folder per combination of options, so different ones can run at the same time.
-work="${TMPDIR:-/tmp}/friday-facts-test-${SPACE_AGE:-0}-${CRAFT:-true}-${DEAD:-true}"
+work="${TMPDIR:-/tmp}/friday-facts-test-${SPACE_AGE:-0}-${CRAFT:-true}-${DEAD:-true}-${FUELS:-300}"
 rm -rf "$work" && mkdir -p "$work/mods" "$work/data"
 win() { cygpath -m "$1" 2>/dev/null || echo "$1"; }
 cat > "$work/config.ini" <<INI
@@ -73,6 +74,7 @@ pwork="$work/player"
 mkdir -p "$pwork/mods" "$pwork/data"
 sed "s|^write-data=.*|write-data=$(win "$pwork/data")|" "$work/config.ini" > "$pwork/config.ini"
 cp -r "$work/mods/friday-facts-that-never-were" "$here/friday-facts-player-test" "$pwork/mods/"
+echo "return ${FUELS:-300}" > "$pwork/mods/friday-facts-player-test/fuels.lua"
 echo '{"mods":[{"name":"base","enabled":true},{"name":"quality","enabled":true},{"name":"recycler","enabled":true},{"name":"friday-facts-that-never-were","enabled":true},{"name":"friday-facts-player-test","enabled":true}]}' > "$pwork/mods/mod-list.json"
 "$exe" --config "$(win "$pwork/config.ini")" --mod-directory "$(win "$pwork/mods")" --benchmark "$(win "$here/player.zip")" \
   --benchmark-ticks 500 $audio > "$pwork/bench.log" 2>&1 &

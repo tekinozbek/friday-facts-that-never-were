@@ -804,6 +804,10 @@ local parts = {
   { "the window is closed", function() p.opened = nil end },
   { "the mouse is over it", function() p.update_selected_entity(engines.helping.position) end, true },
 }
+-- With too many fuels for any copies, the feature must do nothing.
+if not prototypes.item["friday-facts-mu-1-coal"] then
+  parts = { { "no copies" } }
+end
 local function watch(tick)
   if tick == 0 then return watch_setup() end
   local part, at = parts[math.floor(tick / WATCH_TICKS) + 1], tick % WATCH_TICKS
@@ -817,7 +821,10 @@ local function watch(tick)
   end
   changes[part[1]] = n
   if at == WATCH_TICKS - 1 then
-    if part[3] then
+    if part[1] == "no copies" then
+      eq(engines.pushing.train.speed ~= 0, true, "MU: too many fuels: the train drives")
+      eq(engines.helping.burner.inventory.get_item_count("coal"), 50, "MU: too many fuels: the locomotive that faces the other way lights no coal")
+    elseif part[3] then
       eq(n, WATCH_TICKS - 7, "MU: " .. part[1] .. ": its fuel goes down every tick")
     else
       eq(n <= 1, true, "MU: " .. part[1] .. ": its fuel goes down now and then (" .. n .. " times)")
