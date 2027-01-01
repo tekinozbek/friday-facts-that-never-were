@@ -8,6 +8,10 @@
 -- taken but not put back. So this holds the old recipe's ingredients until the new recipe is set, and
 -- then puts the shared ones in. To eject the others again, it sets the old recipe for one tick, and the
 -- game ejects them itself. The machine waits for those as it always does.
+--
+-- Without a signal for a new recipe, everything is ejected. When a signal comes, this takes the old
+-- recipe's ingredients that are still there back out, and holds them again. If it never saw the old recipe,
+-- because the machine ejected everything before the mod knew it, it takes what the signal's recipe needs.
 
 local SETTING = "friday-facts-keep-ingredients"
 -- No event tells when a machine is set to take its recipe from circuits. So all machines are checked
@@ -24,12 +28,19 @@ local HAS_RECIPE = {
 -- An empty machine changes its recipe without ejecting anything. So the recipe is read again this often,
 -- and when the status changes. Reading only the status is much faster.
 local RECIPE_TICKS = 10
+-- While something is ejected, a machine's signals are read this often. That is slow if there are many
+-- signals, so with many such machines, it is less often: for about this many machines each tick.
+local SIGNAL_TICKS, SIGNAL_MACHINES = 10, 10
+-- How often in a row the same signals are tried again because they were gone for a moment. A machine that
+-- reads its own contents changes its signals itself, so without a limit this could go on forever.
+local MAX_RETRIES = 3
 local DUMP = defines.inventory.assembling_machine_dump
 local INPUT = defines.inventory.crafter_input
 
 -- storage.assemblers: unit numbers of all assembling machines, as a list. Only kept up to date while the
 --   setting is on. These are not the machines themselves, since a long list of those slows down Lua.
 -- storage.assembler_cursor: the last one that was checked.
+-- storage.waiting_machines: how many machines had something ejected in them in the last tick.
 -- storage.recipe_machines: by unit number, the machines that take their recipe from circuits. This is
 --   checked again in each machine's turn. Each has:
 --   entity
@@ -37,7 +48,10 @@ local INPUT = defines.inventory.crafter_input
 --   recipe, quality: names of its last recipe. While something is held, the one that it came from.
 --   status: its status when it was last checked
 --   held: script inventory with the items being held, or nil
+--   guessed: set if the recipe above comes from a signal, since the mod never saw the machine's last one
 --   ejected: whether what is ejected now has been dealt with and is for the inserters
+--   signals: the signals when something ejected was last there, from read_signals. nil to try them again.
+--   retries: how many times in a row they were tried again
 --   idle: for how many ticks it has been empty without a recipe while something is held
 --   was_disabled: set for the one tick that the machine is stopped, to what disabled_by_script was
 
@@ -114,6 +128,64 @@ local function is_ingredient(stack, recipe, quality)
   return stack.quality.name == quality and get_ingredients(recipe)[stack.name] == true
 end
 
+-- The signals that can set a machine's recipe, as a string to compare. Without the amounts, since those
+-- can change all the time.
+local function read_signals(entity)
+  local connectors, names = defines.wire_connector_id, {}
+  for _, signal in pairs(entity.get_signals(connectors.circuit_red, connectors.circuit_green) or {}) do
+    local id = signal.signal
+    if id.type ~= "virtual" then
+      local quality = id.quality and (id.quality.name or id.quality) or "normal"
+      names[#names + 1] = (id.type or "item") .. "/" .. id.name .. "/" .. quality .. (signal.count > 0 and "+" or "-")
+    end
+  end
+  table.sort(names)
+  return table.concat(names, " ")
+end
+
+-- Whether there are signals, and not the same ones as last time. Each set of signals is only tried once.
+-- If the machine can't use them, the items would be held and ejected again and again.
+local function has_new_signals(machine)
+  local signals = read_signals(machine.entity)
+  local new = signals ~= "" and signals ~= machine.signals
+  machine.signals = signals
+  if signals == "" then machine.retries = nil end
+  return new
+end
+
+-- Whether the machine can make this recipe now.
+local function can_make(entity, name)
+  local recipe = entity.force.recipes[name]
+  if not (recipe and recipe.enabled) then return false end
+  local categories = entity.prototype.crafting_categories
+  for _, category in pairs(recipe.categories) do
+    if categories[category] then return true end
+  end
+  return false
+end
+
+-- The recipe and quality that the signals probably set. As in the game, a recipe signal goes before others.
+local function recipe_from_signals(entity)
+  local connectors, recipe, quality = defines.wire_connector_id, nil, nil
+  for _, signal in pairs(entity.get_signals(connectors.circuit_red, connectors.circuit_green) or {}) do
+    local id = signal.signal
+    if signal.count > 0 and id.type ~= "virtual" and (not recipe or id.type == "recipe") then
+      local found = can_make(entity, id.name) and id.name
+      if not found and not id.type then -- an item whose recipe has another name
+        local filter = { filter = "has-product-item", elem_filters = { { filter = "name", name = id.name } } }
+        for name in pairs(prototypes.get_recipe_filtered({ filter })) do
+          if can_make(entity, name) then found = name break end
+        end
+      end
+      if found then
+        recipe, quality = found, id.quality and (id.quality.name or id.quality) or "normal"
+        if id.type == "recipe" then break end
+      end
+    end
+  end
+  return recipe, quality
+end
+
 -- Moves items from an inventory to those held for the machine: all of them, or only the ingredients of
 -- its last recipe.
 local function hold(machine, inventory, only_ingredients)
@@ -134,16 +206,19 @@ local function hold(machine, inventory, only_ingredients)
   end
 end
 
--- Puts held items into the machine, as many as fit. filter (optional) says which.
+-- Puts held items into the machine, as many as fit. filter (optional) says which. Returns whether any did.
 local function put_in(machine, filter)
-  local input, held = machine.entity.get_inventory(INPUT), machine.held
+  local input, held, inserted = machine.entity.get_inventory(INPUT), machine.held, false
   for i = 1, #held do
     local stack = held[i]
     if stack.valid_for_read and (not filter or filter(stack)) then
-      local left = stack.count - input.insert(stack)
+      local count = input.insert(stack)
+      local left = stack.count - count
+      inserted = inserted or count > 0
       if left > 0 then stack.count = left else stack.clear() end
     end
   end
+  return inserted
 end
 
 local function forget_if_empty(machine)
@@ -179,9 +254,12 @@ local function eject(machine, filter)
     machine.held.resize(#machine.held + math.ceil(item.count / prototypes.item[item.name].stack_size))
     machine.held.insert(item)
   end
-  put_in(machine, filter)
-  -- What the old recipe doesn't take, such as an ingredient that spoiled.
-  spill(machine, filter)
+  local inserted = put_in(machine, filter)
+  -- What the old recipe doesn't take, such as an ingredient that spoiled. If there are only too many of an
+  -- ingredient, the rest stays held, and is ejected when these are gone.
+  spill(machine, function(stack)
+    return (not filter or filter(stack)) and not (inserted and is_ingredient(stack, machine.recipe, machine.quality))
+  end)
   -- With all its ingredients back, the machine would start the old recipe again before the game ejects them.
   machine.was_disabled = entity.disabled_by_script
   entity.disabled_by_script = true
@@ -216,7 +294,9 @@ function unwatch(unit)
   spill(machine)
 end
 
-local function update(machine)
+-- on: whether the setting is on. read_now: whether it is this machine's turn to have its signals read.
+-- Returns whether something ejected is in the machine.
+local function update(machine, on, read_now)
   local entity = machine.entity
   if machine.was_disabled ~= nil then
     entity.disabled_by_script = machine.was_disabled
@@ -225,19 +305,31 @@ local function update(machine)
 
   local recipe, quality = entity.get_recipe()
   if recipe then
-    machine.ejected, machine.idle = nil, nil
+    machine.ejected, machine.idle, machine.guessed, machine.retries = nil, nil, nil, nil
     if machine.held then return_held(machine, recipe.name, quality.name) end
-    if not machine.held or not machine.ejected then machine.recipe, machine.quality = recipe.name, quality.name end
+    -- If the old recipe's ingredients were just ejected again, it is still the one that they came from.
+    if not machine.ejected then machine.recipe, machine.quality = recipe.name, quality.name end
     return
   end
-  if not machine.recipe then return end
-
   local dump = entity.get_inventory(DUMP)
   if not dump.is_empty() then
     machine.idle = nil
-    if not machine.ejected and enabled() then hold(machine, dump, true) end
+    if on and (read_now or not machine.ejected) then
+      local new_signals = has_new_signals(machine)
+      if new_signals and not machine.held and (machine.guessed or not machine.recipe) then
+        machine.recipe, machine.quality = recipe_from_signals(entity)
+        machine.guessed = true
+      end
+      if machine.recipe and (new_signals or not machine.ejected) then hold(machine, dump, true) end
+    end
     machine.ejected = true
+    return true
   elseif machine.held then
+    -- The signals were gone for a moment, or are new. If they don't set a recipe in time, try them again.
+    if machine.signals and (machine.retries or 0) < MAX_RETRIES and read_signals(entity) ~= machine.signals then
+      machine.signals = nil
+      machine.retries = (machine.retries or 0) + 1
+    end
     machine.idle = (machine.idle or 0) + 1
     if machine.idle > MAX_IDLE_TICKS then
       machine.idle = nil
@@ -257,6 +349,7 @@ local function replace(machine)
     if not new.held then
       new.held, new.recipe, new.quality = machine.held, machine.recipe, machine.quality
       new.surface, new.position, new.ejected = machine.surface, machine.position, machine.ejected
+      new.guessed = machine.guessed
       return
     end
   end
@@ -269,23 +362,33 @@ script.on_event(defines.events.on_tick, function(event)
   local on = enabled()
   if on then scan() elseif not next(machines) then return end
 
+  local signal_ticks, waiting = SIGNAL_TICKS, 0
+  -- Doubled, so that a machine's turn still comes when the number of machines changes all the time.
+  while (storage.waiting_machines or 0) > signal_ticks * SIGNAL_MACHINES do signal_ticks = signal_ticks * 2 end
+
   local gone
   for unit, machine in pairs(machines) do
+    local read_now = (event.tick + unit) % signal_ticks == 0
     if not machine.entity.valid then
       gone = gone or {}
       gone[#gone + 1] = unit
     elseif machine.held or machine.was_disabled ~= nil then
-      if uses_circuit_recipe(machine.entity) then update(machine) else unwatch(unit) end
+      if not uses_circuit_recipe(machine.entity) then
+        unwatch(unit)
+      elseif update(machine, on, read_now) then
+        waiting = waiting + 1
+      end
     else
       local status = machine.entity.status
       if status ~= machine.status or not HAS_RECIPE[status] or (event.tick + unit) % RECIPE_TICKS == 0 then
         machine.status = status
-        update(machine)
+        if update(machine, on, read_now) then waiting = waiting + 1 end
       end
     end
     -- With the setting off, only what is still held matters.
     if not on and machine.entity.valid and not machine.held and machine.was_disabled == nil then machines[unit] = nil end
   end
+  storage.waiting_machines = waiting
   for _, unit in ipairs(gone or {}) do
     local machine = machines[unit]
     machines[unit] = nil

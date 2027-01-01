@@ -152,6 +152,10 @@ one is taken out.
 - Ingredients only stay if the new recipe has the same quality.
 - If there is no signal for a new recipe, everything is ejected. Take out the finished products first. The
   ingredients only come out after that.
+- You can stop a machine for a while by turning its signal off. When a signal comes back, the ingredients
+  that are still in the output go back into the machine, if the new recipe needs them. What an inserter
+  took out in the meantime doesn't come back. To keep the ingredients, set the inserter's filter to the
+  products. If a new recipe doesn't use all of them, something else has to take out the rest.
 - Fluids don't stay.
 - This only works for machines with "Set recipe" turned on in their circuit settings. After you turn
   that on, it can take 5 seconds until the feature works for that machine.
