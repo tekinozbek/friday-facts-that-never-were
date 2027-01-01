@@ -102,7 +102,10 @@ When a mining drill has no ore left, it is marked for deconstruction, and your r
   drill, the empty one stays until it is not needed. It also stays while that drill gets no acid at
   all, or while a pipe or drill connected to it is still a ghost.
 - If you give the other drill a new acid pipe, the empty one is marked later. The mod checks one of
-  these drills every 5 seconds, so it can take a few minutes if you have many of them.
+  these drills at a time, usually every 5 seconds. With very many connected pipes and drills, it waits up
+  to about a minute between two checks. So it can take a while if you have many of them.
+- With hundreds of connected pipes and drills, the mod doesn't follow all of them to look for acid. It
+  assumes that there is some. So an empty drill can be marked even if the other drill gets no acid.
 - If a row of drills gets acid from both ends, an empty drill in it can stay, even when no other drill
   needs it. You can remove it yourself.
 - **This only checks if other drills need the fluid.** If you send fluid through a drill to your
