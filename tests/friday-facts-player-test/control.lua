@@ -114,6 +114,15 @@ local function craft(recipe, count) return p.begin_crafting({ recipe = recipe, c
 local function craft_first(recipe, count)
   remote.call("friday-facts-test-hook", "craft_first", p, recipe, count)
 end
+-- Runs a function while the player's permission group doesn't allow an action.
+local function without_permission(action, run)
+  local old, group = p.permission_group, game.permissions.create_group("friday-facts-test")
+  group.set_allows_action(defines.input_action[action], false)
+  group.add_player(p)
+  run()
+  if old then old.add_player(p) end
+  group.destroy()
+end
 -- What the player asked for, in order, such as "2 pipe, 1 iron-chest".
 local function queue()
   local crafts = {}
@@ -198,6 +207,19 @@ local function crafting()
     p.force.recipes[disabled].enabled = true
     clear_queue()
   end
+
+  main().insert({ name = "iron-plate", count = 50 })
+  craft("iron-chest", 1)
+  without_permission("craft", function() craft_first("iron-gear-wheel", 1) end)
+  eq(queue(), "1 iron-chest", "without permission to craft: the queue stays the same")
+  craft_first("iron-gear-wheel", 1)
+  eq(queue(), "1 iron-gear-wheel, 1 iron-chest", "with permission again: the gear goes first")
+  clear_queue()
+  main().insert({ name = "iron-plate", count = 50 })
+  craft("iron-chest", 1)
+  without_permission("cancel_craft", function() craft_first("iron-gear-wheel", 1) end)
+  eq(queue(), "1 iron-chest, 1 iron-gear-wheel", "without permission to cancel crafts: the gear goes to the end")
+  clear_queue()
 
   -- The player can go to another planet while a recipe is in the queue.
   local pressure = s.get_property("pressure")
@@ -310,6 +332,16 @@ local function modules()
   machine.operable = false
   take(machine)
   eq(left(machine), 1, "a building that can't be opened: nothing happens")
+  machine.destroy()
+
+  machine = build("assembling-machine-3", { speed }, 0)
+  for _, action in ipairs({ "open_gui", "stack_transfer" }) do
+    without_permission(action, function() take(machine) end)
+    eq(left(machine), 1, "without permission for " .. action .. ": nothing happens")
+  end
+  take(machine)
+  eq(left(machine), 0, "with permission again: it works")
+  main().clear()
   machine.destroy()
 
   machine = build("assembling-machine-3", { speed }, 0)

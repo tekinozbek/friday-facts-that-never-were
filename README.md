@@ -212,6 +212,8 @@ Mac) when you click a recipe, and it goes to the front instead.
   the time already spent on that one item. If you craft more of the same item, it doesn't start again.
 - If a recipe in the queue was disabled, for example by another mod, or can't be crafted on the planet
   you're on now, the new items go to the end instead.
+- On a server, it only works if your permission group allows "Craft". If the group doesn't allow "Cancel
+  craft", the new items go to the end.
 
 ## Take Modules
 
@@ -222,6 +224,7 @@ and beacons.
 - You can change the key under Settings > Controls. If you don't want this feature, remove the key there.
 - You must be close enough to open the building. It doesn't work from the map or remote view.
 - If your inventory is full, the modules that don't fit stay in the building.
+- On a server, it only works if your permission group allows "Open gui" and "Stack transfer".
 
 ## Credits
 

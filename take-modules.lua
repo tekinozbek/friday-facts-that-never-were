@@ -3,6 +3,8 @@
 -- Moves all modules from the building under the mouse to the player's inventory, without opening the
 -- building. The key is Alt + middle click.
 
+local is_allowed = require("permissions")
+
 local function message(player, text)
   player.create_local_flying_text({ text = text, create_at_cursor = true })
 end
@@ -19,6 +21,7 @@ local function take_modules(player, building)
   local mine = building.force == player.force or building.force.get_friend(player.force)
   if not (mine and building.operable) then return fail(player, { "not-operable" }) end
   if not player.can_reach_entity(building) then return fail(player, { "cant-reach" }) end
+  if not is_allowed(player, "open_gui", "stack_transfer") then return end
 
   local inventory = player.get_main_inventory()
   local taken = {}

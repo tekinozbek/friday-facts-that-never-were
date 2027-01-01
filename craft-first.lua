@@ -7,6 +7,8 @@
 -- everything else again in the same order. That gives all ingredients back for a moment, and the same
 -- crafts use them again.
 
+local is_allowed = require("permissions")
+
 local COUNTS = {
   ["friday-facts-craft-first-1"] = 1,
   ["friday-facts-craft-first-5"] = 5,
@@ -37,6 +39,7 @@ local function can_queue(player, recipe)
 end
 
 local function craft_first(player, recipe, count)
+  if not is_allowed(player, "craft") then return end
   local queue = player.crafting_queue
   local progress = player.crafting_queue_progress
   -- Add the new items at the end first. The game then only uses ingredients that the queue doesn't
@@ -49,6 +52,10 @@ local function craft_first(player, recipe, count)
   for _, item in ipairs(queue) do
     if not can_queue(player, item.recipe) then return end
   end
+
+  -- Changing the order cancels crafts, and a server can forbid that.
+  local group = player.permission_group
+  if group and not group.allows_action(defines.input_action.cancel_craft) then return end
 
   -- Without enough room for the ingredients that come back, the game would drop them on the ground.
   -- The whole team gets the room for a moment, since a player in god mode has no slots bonus of their own.
