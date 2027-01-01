@@ -26,6 +26,16 @@ local function count_slots(queue)
   return slots
 end
 
+-- Whether the player can add a recipe to the queue where they are: some recipes only work on some planets.
+local function can_queue(player, recipe)
+  if not player.force.recipes[recipe].enabled then return false end
+  for _, condition in pairs(prototypes.recipe[recipe].surface_conditions or {}) do
+    local value = player.physical_surface.get_property(condition.property)
+    if value < condition.min or value > condition.max then return false end
+  end
+  return true
+end
+
 local function craft_first(player, recipe, count)
   local queue = player.crafting_queue
   local progress = player.crafting_queue_progress
@@ -34,16 +44,15 @@ local function craft_first(player, recipe, count)
   count = player.begin_crafting({ recipe = recipe, count = count })
   if count == 0 or not queue then return end
 
-  local force = player.force
-  -- A recipe that was disabled after it was queued can't be added again, so then the new items stay at the
-  -- end.
+  -- A recipe that was disabled after it was queued, or that doesn't work on the planet the player is on
+  -- now, can't be added again, so then the new items stay at the end.
   for _, item in ipairs(queue) do
-    if not force.recipes[item.recipe].enabled then return end
+    if not can_queue(player, item.recipe) then return end
   end
 
   -- Without enough room for the ingredients that come back, the game would drop them on the ground.
   -- The whole team gets the room for a moment, since a player in god mode has no slots bonus of their own.
-  local spare_slots = count_slots(player.crafting_queue)
+  local force, spare_slots = player.force, count_slots(player.crafting_queue)
   force.character_inventory_slots_bonus = force.character_inventory_slots_bonus + spare_slots
   for i = player.crafting_queue_size, 1, -1 do
     -- Cancelling a craft also cancels its intermediate products, so the queue can get shorter by more.

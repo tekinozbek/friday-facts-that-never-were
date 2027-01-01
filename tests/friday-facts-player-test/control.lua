@@ -199,6 +199,25 @@ local function crafting()
     clear_queue()
   end
 
+  -- The player can go to another planet while a recipe is in the queue.
+  local pressure = s.get_property("pressure")
+  main().insert({ name = "iron-plate", count = 50 })
+  s.set_property("pressure", 1000)
+  craft("friday-facts-planet-recipe", 2)
+  craft_first("iron-gear-wheel", 1)
+  eq(queue(), "1 iron-gear-wheel, 2 friday-facts-planet-recipe", "a recipe that works on this planet: the gear goes first")
+  for _, other in ipairs({ 800, 1200 }) do
+    clear_queue()
+    main().insert({ name = "iron-plate", count = 50 })
+    s.set_property("pressure", 1000)
+    craft("friday-facts-planet-recipe", 2)
+    s.set_property("pressure", other)
+    craft_first("iron-gear-wheel", 1)
+    eq(queue(), "2 friday-facts-planet-recipe, 1 iron-gear-wheel", "on a planet where it doesn't work: nothing is lost, and the gear goes to the end")
+  end
+  s.set_property("pressure", pressure)
+  clear_queue()
+
   -- God mode has its own inventory, and no character.
   local character = p.character
   p.set_controller({ type = defines.controllers.god })
