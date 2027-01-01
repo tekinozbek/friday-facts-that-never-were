@@ -1,4 +1,13 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.1.2
+Date: 2027-01-01
+  Bugfixes:
+    - Keep Ingredients: when the recipe signal goes away and comes back, ingredients that are still in
+      the output now go back into the machine if the new recipe needs them. Before, the machine got
+      stuck until you took them out.
+    - Keep Ingredients: ingredients that don't fit in the new recipe no longer fall on the ground when
+      the recipe changes again.
+---------------------------------------------------------------------------------------------------
 Version: 1.1.1
 Date: 2026-12-31
   Bugfixes:
