@@ -267,8 +267,8 @@ local function eject(machine, filter)
   machine.ejected = true
 end
 
--- Something is held and the machine has a recipe again.
-local function return_held(machine, recipe, quality)
+-- Something is held and the machine has a recipe again. on: whether the setting is on.
+local function return_held(machine, recipe, quality, on)
   local function is_left_over(stack) return not is_ingredient(stack, recipe, quality) end
   local left_over = false
   for i = 1, #machine.held do
@@ -280,6 +280,8 @@ local function return_held(machine, recipe, quality)
   else
     put_in(machine)
     forget_if_empty(machine) -- if something doesn't fit, it goes in later
+    -- With the setting off, the mod may be removed soon, and what it still holds would be lost.
+    if not on and machine.held then spill(machine) end
   end
 end
 
@@ -306,7 +308,7 @@ local function update(machine, on, read_now)
   local recipe, quality = entity.get_recipe()
   if recipe then
     machine.ejected, machine.idle, machine.guessed, machine.retries = nil, nil, nil, nil
-    if machine.held then return_held(machine, recipe.name, quality.name) end
+    if machine.held then return_held(machine, recipe.name, quality.name, on) end
     -- If the old recipe's ingredients were just ejected again, it is still the one that they came from.
     if not machine.ejected then machine.recipe, machine.quality = recipe.name, quality.name end
     return

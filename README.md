@@ -25,7 +25,7 @@ you play. In multiplayer, Map settings are the same for everyone.
 >
 > - **If you use Keep Ingredients:** turn it off, and wait until no machine is still changing its recipe. If
 >   a machine is waiting for an inserter, empty its output yourself. If you don't, the ingredients that the
->   mod keeps for it are lost.
+>   mod keeps for it are lost. Ingredients that don't fit in a machine fall on the ground next to it.
 > - **If you use MU Locomotives:** turn it off. If you don't, some locomotives lose the piece of fuel that
 >   they are burning. The fuel in their slots is safe.
 >
@@ -152,6 +152,8 @@ one is taken out.
   use. The machine waits for that. You don't see the kept ingredients in the machine while it waits.
 - If you mine the machine while it waits, you get the kept ingredients too.
 - Ingredients only stay if the new recipe has the same quality.
+- If the new recipe has no room for all of them, the rest goes in later. You don't see it in the machine
+  until then. When you turn this feature off, the rest falls on the ground next to the machine.
 - If there is no signal for a new recipe, everything is ejected. Take out the finished products first. The
   ingredients only come out after that.
 - You can stop a machine for a while by turning its signal off. When a signal comes back, the ingredients

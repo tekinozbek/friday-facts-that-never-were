@@ -401,6 +401,23 @@ local definitions = {
     end,
     [1530] = function(c) eq(recipe(c) .. " " .. dump(c), "none advanced-circuit=4", "with the setting off, everything is ejected") end,
   } },
+  -- The pole can't be crafted, since there is no copper. So there would never be room for the rest.
+  { "setting off, too many", 0, {
+    [0] = function(c) signal(c, "rocket-silo") end,
+    [5] = function(c) c.steel = c.machine.insert({ name = "steel-plate", count = 1000 }) end,
+    [1480] = function(c) signal(c, "medium-electric-pole") end,
+    [1495] = function(c)
+      check(recipe(c) == "medium-electric-pole" and on_ground(c) == 0, "keep ingredients: with the setting on, steel that doesn't fit waits")
+    end,
+    [1510] = function(c)
+      local inside, ground = c.machine.get_item_count("steel-plate"), 0
+      for _, e in pairs(s.find_entities_filtered({ name = "item-on-ground" })) do
+        if e.stack.name == "steel-plate" then ground = ground + e.stack.count end
+      end
+      check(inside > 0 and ground > 0, "keep ingredients: turned off: what fits stays in the machine (" .. inside .. "), and the rest is on the ground (" .. ground .. ")")
+      eq(inside + ground, c.steel, "and none is lost")
+    end,
+  } },
 }
 
 -- The signal goes off just before the last product is taken out, and then comes back.
