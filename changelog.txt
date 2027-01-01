@@ -1,4 +1,17 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.1.1
+Date: 2026-12-31
+  Bugfixes:
+    - Craft First: you no longer lose items when the crafting queue is very long.
+    - Craft First: if a recipe in the queue can't be crafted any more, the queue stays as it is and the
+      new craft goes to the end.
+    - MU Locomotives: locomotives now use the right amount of fuel when you connect or split trains, or
+      turn the setting on or off.
+    - MU Locomotives: if a fuel from another mod leaves something behind when it burns, you now also
+      get it for the last piece of fuel.
+  Changes:
+    - The mod's description, settings and controls are easier to understand.
+---------------------------------------------------------------------------------------------------
 Version: 1.1.0
 Date: 2026-12-30
   Features:
