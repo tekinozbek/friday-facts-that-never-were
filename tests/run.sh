@@ -22,14 +22,18 @@ write-data=$(win "$work/data")
 INI
 cp -r "$repo" "$work/mods/friday-facts-that-never-were" && rm -rf "$work/mods/friday-facts-that-never-were/.git" "$work/mods/friday-facts-that-never-were/tests"
 sed -i 's/"title": "\([^"]*\)"/"title": "\1 (experimental)"/' "$work/mods/friday-facts-that-never-were/info.json"
-# Only a mod itself can change its map settings, and no script can click in the crafting menu or press a
-# key, so the test copy gets a way for the harness to ask for these.
+# Only a mod itself can change its map settings, and no script can click in the crafting menu or the
+# quickbar or press a key, so the test copy gets a way for the harness to ask for these.
 cat >> "$work/mods/friday-facts-that-never-were/control.lua" <<'LUA'
 local craft_first = require("craft-first")
 remote.add_interface("friday-facts-test-hook", {
   craft_first = function(player, recipe, count) craft_first(player, recipe, count) end,
   take_modules = function(player)
     script.get_event_handler("friday-facts-take-modules")({ player_index = player.index })
+  end,
+  quick_bar_clicked = function(player)
+    local handler = script.get_event_handler(defines.events.on_player_set_quick_bar_slot)
+    if handler then handler({ player_index = player.index }) end
   end,
   set = function(name, value) settings.global[name] = { value = value } end,
   -- The energy that MU Locomotives keeps for a locomotive until there is room for it.

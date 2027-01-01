@@ -121,9 +121,11 @@ quickbar works as usual.
 
 - **In multiplayer, everyone on your team gets the same number of extra slots:** as many as the player who
   needs the most. For example, if you carry 5 planners and a teammate carries 2, you both get 5.
-- A planner in your hand counts too, so you can put it away even if your inventory is full. This doesn't
-  work if other items already fill your extra slots.
-  A temporary planner, such as the one from Alt+D, doesn't count until you put it in your inventory.
+- A planner in your hand counts too, so you can put it away even if your inventory is full. Other items
+  can't take its slot while you hold it. In remote view they can, but then you get another slot when you
+  go back to your character.
+  A temporary planner, such as the one from Alt+D, doesn't count until you put it in your inventory or
+  in the quickbar.
 - If your inventory is full, you can't move a planner from a chest straight into it. Pick it up with
   the cursor first.
 - Planners inside a blueprint book don't count. The book gets one slot.

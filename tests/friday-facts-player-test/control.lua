@@ -19,6 +19,7 @@ end
 local p, s -- the player and the surface they are on
 local base -- the character's slots without any planner
 local corpse, before
+local flood -- whether stone comes in every tick, as if robots brought it
 
 local function main() return p.character.get_main_inventory() end
 local function technology() return p.force.technologies["friday-facts-planner-slots"] end
@@ -340,6 +341,25 @@ local steps = {
   function()
     eq(#main(), base, "off: a planner adds no slot")
     main().clear()
+    p.character.character_inventory_slots_bonus = 1 -- as another mod would
+  end,
+  function()
+    -- A stack from the last slot in the cursor, and the other mod takes that slot back.
+    main().insert({ name = "stone", count = 50 * base })
+    p.cursor_stack.set_stack({ name = "stone", count = 50 })
+    p.hand_location = { inventory = defines.inventory.character_main, slot = base + 1 }
+  end,
+  function()
+    p.character.character_inventory_slots_bonus = 0
+  end,
+  function()
+    main().remove({ name = "stone", count = 1 })
+  end,
+  function()
+    eq(extra(), 0, "off: another mod takes away the slot of the stack in the cursor, and this adds none")
+    eq(#main(), base, "and the inventory has its normal size")
+    p.cursor_stack.clear()
+    main().clear()
     set(true)
   end,
   function()
@@ -442,6 +462,176 @@ local steps = {
   end,
   function()
     eq(#main(), base, "filter cleared: the extra slot goes")
+    -- A new blueprint, while robots keep bringing items.
+    fill()
+    p.cursor_stack.set_stack({ name = "blueprint", quality = "rare" })
+  end,
+  function()
+    eq(#main(), base + 1, "a new planner in the cursor of a player with a full inventory: a slot to put it in")
+    eq(main().insert({ name = "stone", count = 50 }), 0, "and other items can't take that slot")
+    eq(p.clear_cursor(), true, "so the planner can be put away")
+  end,
+  function()
+    eq(main().get_item_count({ name = "blueprint", quality = "rare" }), 1, "and it's in the inventory")
+    eq(#main(), base + 1, "with no more than its own slot")
+    -- A second one of the same kind, since the game sorts the inventory. Stone keeps coming.
+    p.cursor_stack.set_stack({ name = "blueprint", quality = "rare" })
+    flood = true
+  end,
+  function()
+    eq(#main(), base + 2, "a second planner while stone keeps coming: one more slot")
+  end,
+  function()
+    eq(#main(), base + 2, "and no more than that later on")
+    eq(p.clear_cursor(), true, "and it can be put away")
+  end,
+  function()
+    eq(#main(), base + 2, "put away: still one slot for each")
+    eq(stone(), 50 * base, "and no extra stone came in")
+    flood = false
+    main().remove({ name = "blueprint", quality = "rare", count = 1 })
+  end,
+  function()
+    eq(#main(), base + 1, "one of them removed: its slot goes")
+    -- Stone takes the planner's slot within one tick.
+    main().remove({ name = "blueprint", quality = "rare", count = 1 })
+    fill()
+    p.cursor_stack.set_stack("blueprint-book")
+  end,
+  function()
+    eq(#main(), base + 2, "the extra slot holds stone: another one for the planner in the cursor")
+    eq(main().insert({ name = "stone", count = 50 }), 0, "and stone can't take that one")
+    p.cursor_stack.clear()
+  end,
+  function()
+    eq(#main(), base + 1, "the planner is gone: its slot goes")
+    p.cursor_stack.set_stack("blueprint-book")
+  end,
+  function()
+    set(false)
+  end,
+  function()
+    eq(#main(), base + 2, "turned off with a planner in the cursor: its slot stays, since the inventory is full")
+    eq(p.clear_cursor(), true, "and the planner can be put away")
+    set(true)
+  end,
+  function()
+    main().remove("blueprint-book")
+    main().remove({ name = "stone", count = 100 })
+  end,
+  function()
+    eq(#main(), base, "with room again: no extra slots")
+    main().remove({ name = "stone", count = 50 })
+    p.cursor_stack.set_stack("blueprint")
+  end,
+  function()
+    eq(#main(), base + 1, "a planner in the cursor with room in the inventory: one slot")
+    fill()
+  end,
+  function()
+    eq(main().insert({ name = "stone", count = 50 }), 0, "the room is gone: a slot is kept for the planner")
+    eq(p.clear_cursor(), true, "which can be put away")
+    main().remove("blueprint")
+    main().remove({ name = "stone", count = 150 })
+  end,
+  function()
+    eq(#main(), base, "emptied: no extra slots")
+    fill()
+    p.set_controller({ type = defines.controllers.remote, position = { 5, 5 }, surface = s })
+    p.cursor_stack.set_stack("blueprint")
+  end,
+  function()
+    eq(#main(), base + 1, "in remote view with a full inventory and a planner in the cursor: one slot")
+    flood = true
+  end,
+  function()
+    eq(#main(), base + 1, "stone took it: no more slots in remote view")
+    flood = false
+    p.set_controller({ type = defines.controllers.character, character = p.character })
+  end,
+  function()
+    eq(#main(), base + 2, "back from remote view: a slot for the planner")
+    eq(p.clear_cursor(), true, "and it can be put away")
+    main().remove("blueprint")
+    main().remove({ name = "stone", count = 100 })
+  end,
+  function()
+    eq(#main(), base, "emptied again: no extra slots")
+    fill()
+    p.cursor_stack.set_stack("deconstruction-planner")
+    p.cursor_stack_temporary = true
+  end,
+  function()
+    eq(#main(), base, "a temporary planner and a full inventory: no slot")
+    -- What a click on the quickbar does: the planner isn't temporary any more.
+    p.cursor_stack_temporary = false
+    remote.call("friday-facts-test-hook", "quick_bar_clicked", p)
+  end,
+  function()
+    eq(#main(), base + 1, "put in the quickbar: a slot for it")
+    eq(p.clear_cursor(), true, "and it can be put away")
+    main().remove("deconstruction-planner")
+    main().remove({ name = "stone", count = 50 })
+  end,
+  function()
+    eq(#main(), base, "and emptied once more: no extra slots")
+    -- Slots go while the player holds something that goes back to the last one.
+    main().clear()
+    p.cursor_stack.set_stack("blueprint")
+  end,
+  function()
+    eq(p.hand_location.slot, base + 1, "a planner in the cursor goes back to the last slot")
+    set(false)
+  end,
+  function()
+    eq(#main(), base, "turned off with room: that slot goes")
+    eq(p.clear_cursor(), true, "and the planner can still be put away")
+    set(true)
+    p.cursor_stack.clear()
+    main().clear()
+    main().insert({ name = "blueprint", count = 2 })
+  end,
+  function()
+    fill()
+    p.cursor_stack.set_stack("blueprint")
+  end,
+  function()
+    eq(#main(), base + 3, "two planners, one more in the cursor and a full inventory: 3 slots")
+    eq(p.hand_location.slot, base + 3, "and the one in the cursor goes back to the last one")
+    main().remove({ name = "blueprint", count = 1 })
+  end,
+  function()
+    eq(#main(), base + 2, "one of them removed: its slot goes")
+    flood = true
+  end,
+  function()
+    main().remove({ name = "blueprint", count = 1 })
+  end,
+  function()
+    flood = false
+    eq(#main(), base + 1, "the other one removed while stone keeps coming: its slot goes too")
+    eq(p.clear_cursor(), true, "and the one in the cursor can be put away")
+    eq(stone(), 50 * base, "and no extra stone came in")
+  end,
+  function()
+    eq(#main(), base + 1, "put away: one slot for it")
+    p.cursor_stack.clear()
+    main().clear()
+    main().insert("blueprint")
+  end,
+  function()
+    -- What a click on the last slot does.
+    p.cursor_stack.set_stack({ name = "stone", count = 50 })
+    p.hand_location = { inventory = defines.inventory.character_main, slot = base + 1 }
+    main().remove("blueprint")
+  end,
+  function()
+    eq(#main(), base, "stone from the last slot in the cursor, and that slot goes")
+    eq(p.clear_cursor(), true, "and the stone can still be put away")
+    eq(stone(), 50, "and it's in the inventory")
+    main().clear()
+    fill()
+    main().remove({ name = "stone", count = 50 })
     p.character.character_inventory_slots_bonus = 10 -- as another mod would
     main().insert({ name = "blueprint", count = 2 })
   end,
@@ -590,6 +780,7 @@ script.on_event(defines.events.on_tick, function()
   s = p.physical_surface
   local step = steps[ticks / STEP_TICKS + 1]
   ticks = ticks + 1
+  if flood then main().insert({ name = "stone", count = 50 }) end
   if step then
     local good, err = pcall(step)
     if not good then
