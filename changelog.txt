@@ -1,4 +1,23 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.1.3
+Date: 2027-01-01
+  Bugfixes:
+    - Free Planner Slots: you can now always put a planner away with a full inventory, such as a new
+      blueprint. Before, another item could take its slot while you held it. In remote view this can
+      still happen, but then you get a slot when you go back to your character.
+    - Free Planner Slots: a temporary planner, such as the one from Alt+D, now gets a slot when you put
+      it in the quickbar.
+    - Free Planner Slots: when an extra slot goes away, you can still put away the item in your hand.
+    - Craft First: if something in the queue can't be crafted on the planet you're on, it's no longer
+      removed. The queue stays as it is and the new craft goes to the end.
+    - Craft First and Take Modules: they now follow the permission groups of the server.
+    - Keep Ingredients: when you turn it off, ingredients that don't fit in the machine now fall on the
+      ground next to it. Before, they stayed hidden, and were lost if you uninstalled the mod.
+    - MU Locomotives: if your mods add too many fuels for this feature to work, locomotives that face
+      the other way no longer use fuel.
+  Changes:
+    - The descriptions of the controls now say when Craft First and Take Modules don't work.
+---------------------------------------------------------------------------------------------------
 Version: 1.1.2
 Date: 2027-01-01
   Bugfixes:
